@@ -162,6 +162,12 @@ function migrate(db: Database.Database): void {
     }
     db.prepare("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('version', '3')").run();
   }
+  if (current < 4) {
+    // v4：任务手动排序（拖拽 sort_order）+ 任务关联 wiki 页（page_id）。
+    db.exec("ALTER TABLE tasks ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0");
+    db.exec("ALTER TABLE tasks ADD COLUMN page_id TEXT");
+    db.prepare("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('version', '4')").run();
+  }
 }
 
 /** FTS 同步：delete + insert（普通 FTS5 表，自带内容副本） */

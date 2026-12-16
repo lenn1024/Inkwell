@@ -142,6 +142,11 @@ export function getPageById(id: string): IndexedPageRow | undefined {
   return getDb().prepare("SELECT * FROM pages WHERE id = ?").get(id) as IndexedPageRow | undefined;
 }
 
+/** 查询：索引页数（侧栏索引状态用；0 = 未构建） */
+export function countIndexedPages(): number {
+  return (getDb().prepare("SELECT COUNT(*) AS n FROM pages").get() as { n: number }).n;
+}
+
 /** 查询：全部 wiki 页面轻量引用（wikilink 补全候选项） */
 export function listWikiPageRefs(): { id: string; title: string; path: string }[] {
   return getDb()

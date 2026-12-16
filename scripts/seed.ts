@@ -5,6 +5,9 @@
 import { indexPage, rebuildAll } from "../src/lib/indexer";
 import { newPageFile, writePageFile, readPageFile, listAllMdFiles } from "../src/lib/content";
 import { CONTENT_DIR } from "../src/lib/paths";
+import { getDb } from "../src/lib/db";
+import { pad2, todayStr } from "../src/lib/dates";
+import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -143,8 +146,128 @@ function main(): void {
   }
   const count = rebuildAll();
   console.log(`seed 完成：新建 ${created} 页，索引 ${count} 个文件`);
+  seedTasksAndHabits();
   const sample = readPageFile("wiki/首页.md");
   console.log(`抽查 wiki/首页.md: id=${sample?.frontmatter.id.slice(0, 8)}… title=${sample?.frontmatter.title}`);
 }
 
+/** M3 种子：6 个任务（各种状态）+ 2 个习惯（4 周打卡记录） */
+function seedTasksAndHabits(): void {
+  const db = getDb();
+  const taskCount = (db.prepare("SELECT COUNT(*) AS n FROM tasks").get() as { n: number }).n;
+  if (taskCount > 0) {
+    console.log(`任务已有 ${taskCount} 条，跳过任务种子`);
+    return;
+  }
+
+  const today = todayStr();
+  const addDays = (n: number) => {
+    const d = new Date(`${today}T00:00:00`);
+    d.setDate(d.getDate() + n);
+    return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+  };
+  const nowIso = () => new Date().toISOString();
+  const nowLocal = `${nowIso().slice(0, 16)}${Intl.DateTimeFormat().resolvedOptions().timeZone === "Asia/Shanghai" ? "+08:00" : ""}`;
+
+  const projectId = db.prepare("SELECT id FROM pages WHERE title = '项目管理'").get() as
+    | { id: string }
+    | undefined;
+
+  const tasks: Array<{
+    title: string;
+    status: "todo" | "doing" | "done";
+    priority: "urgent" | "high" | "medium" | "low";
+    due: string | null;
+    area?: string;
+    notes?: string;
+    pageId?: string;
+    completed?: string;
+  }> = [
+    {
+      title: "整理本周收件箱",
+      status: "todo",
+      priority: "high",
+      due: today,
+      area: "工作台",
+      notes: "把收件箱里的捕捉转成笔记或任务",
+      pageId: projectId?.id,
+    },
+    {
+      title: "写周回顾",
+      status: "todo",
+      priority: "medium",
+      due: addDays(2),
+      area: "工作台",
+      pageId: projectId?.id,
+    },
+    {
+      title: "读完《卡片盒笔记》第三章",
+      status: "doing",
+      priority: "low",
+      due: addDays(5),
+    },
+    { title: "买滤纸和咖啡豆", status: "todo", priority: "low", due: addDays(-1) }, // 逾期示例
+    {
+      title: "预约牙医复查",
+      status: "todo",
+      priority: "urgent",
+      due: today,
+    },
+    {
+      title: "完成季度目标复盘",
+      status: "done",
+      priority: "medium",
+      due: addDays(-3),
+      completed: nowLocal,
+    },
+  ];
+
+  const insert = db.prepare(
+    `INSERT INTO tasks(id, title, notes, status, priority, due_date, area, page_id, sort_order, created_at, completed_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  );
+  tasks.forEach((t, i) => {
+    insert.run(
+      randomUUID(),
+      t.title,
+      t.notes ?? null,
+      t.status,
+      t.priority,
+      t.due,
+      t.area ?? null,
+      t.pageId ?? null,
+      i,
+      nowLocal,
+      t.completed ?? null,
+    );
+  });
+
+  // 习惯：每天快走 + 睡前不刷手机，各带 ~4 周打卡记录
+  const habits: Array<{ name: string; target: number; rate: number; skipDays: number[] }> = [
+    { name: "每天快走 30 分钟", target: 6, rate: 0.85, skipDays: [3, 17, 22, 29] },
+    { name: "睡前不刷手机", target: 5, rate: 0.6, skipDays: [1, 2, 5, 9, 10, 14, 15, 16, 20, 21, 25, 26] },
+  ];
+  const insertHabit = db.prepare(
+    `INSERT INTO habits(id, name, color, cadence, target_per_week, created_at)
+     VALUES (?, ?, 0, 'daily', ?, ?)`,
+  );
+  const insertLog = db.prepare("INSERT OR IGNORE INTO habit_logs(habit_id, date, count) VALUES (?, ?, ?)");
+  // 4 周窗口：过去 28 天，未到今天为止；确定性伪随机（无 Math.random，保证可重复）
+  const logDates: string[] = [];
+  for (let i = 28; i >= 0; i--) logDates.push(addDays(-i));
+
+  for (const h of habits) {
+    const id = randomUUID();
+    insertHabit.run(id, h.name, h.target, nowLocal);
+    logDates.forEach((date, idx) => {
+      // 确定性模式：idx 哈希 + 跳过日
+      const dayNum = Number(date.slice(-2));
+      const bucket = (idx * 7 + 3) % 10; // 0-9
+      const hit = bucket < h.rate * 10 && !h.skipDays.includes(dayNum);
+      if (hit) insertLog.run(id, date, 1);
+    });
+  }
+
+  console.log(`seed 完成：任务 ${tasks.length} 条，习惯 ${habits.length} 个（4 周打卡记录）`);
+}
 main();

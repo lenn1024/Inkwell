@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { NAV_SECTIONS, NAV_SETTINGS, type NavItem } from "./nav";
 import { cn } from "@/lib/utils";
 
-export function Sidebar({ collapsed }: { collapsed: boolean }) {
+export function Sidebar({ collapsed, indexCount = 0 }: { collapsed: boolean; indexCount?: number }) {
   return (
     <aside
       data-collapsed={collapsed}
@@ -56,8 +56,15 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
         </ul>
         {!collapsed && (
           <p className="mt-2 flex items-center gap-1.5 px-2 text-[11px] text-ink-tertiary">
-            <span aria-hidden className="size-1.5 rounded-full bg-ink-tertiary" />
-            索引未构建
+            <span
+              aria-hidden
+              className={
+                indexCount > 0
+                  ? "size-1.5 rounded-full bg-success"
+                  : "size-1.5 rounded-full bg-ink-tertiary"
+              }
+            />
+            {indexCount > 0 ? `索引就绪 · ${indexCount} 页` : "索引未构建"}
           </p>
         )}
       </div>

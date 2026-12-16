@@ -1,5 +1,7 @@
 import { AppShell } from "@/components/shell/AppShell";
+import { countIndexedPages } from "@/lib/indexer";
 
 export default function ShellLayout({ children }: { children: React.ReactNode }) {
-  return <AppShell>{children}</AppShell>;
+  const indexCount = countIndexedPages();
+  return <AppShell indexCount={indexCount}>{children}</AppShell>;
 }

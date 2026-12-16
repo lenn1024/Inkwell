@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { PanelLeft, PenLine } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ListTodo, PanelLeft, PenLine, Repeat } from "lucide-react";
 import { Sidebar } from "./Sidebar";
 import { Topbar } from "./Topbar";
 import { CommandPalette, type PaletteAction } from "@/components/palette/CommandPalette";
@@ -10,7 +11,8 @@ import { useGlobalHotkeys } from "@/lib/hotkeys";
 
 const SIDEBAR_KEY = "isle.sidebar.collapsed";
 
-export function AppShell({ children }: { children: React.ReactNode }) {
+export function AppShell({ children, indexCount = 0 }: { children: React.ReactNode; indexCount?: number }) {
+  const router = useRouter();
   const [collapsed, setCollapsed] = React.useState(false);
   const [paletteOpen, setPaletteOpen] = React.useState(false);
   const [captureOpen, setCaptureOpen] = React.useState(false);
@@ -44,6 +46,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       run: () => setCaptureOpen(true),
     },
     {
+      id: "new-task",
+      label: "新建任务",
+      icon: <ListTodo size={16} strokeWidth={1.5} />,
+      run: () => router.push("/tasks?new=1"),
+    },
+    {
+      id: "new-habit",
+      label: "新建习惯",
+      icon: <Repeat size={16} strokeWidth={1.5} />,
+      run: () => router.push("/habits?new=1"),
+    },
+    {
       id: "toggle-sidebar",
       label: collapsed ? "展开侧栏" : "折叠侧栏",
       icon: <PanelLeft size={16} strokeWidth={1.5} />,
@@ -55,7 +69,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-canvas">
       <div className="flex min-h-0 min-w-0 flex-1">
-        <Sidebar collapsed={collapsed} />
+        <Sidebar collapsed={collapsed} indexCount={indexCount} />
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           <Topbar onOpenPalette={() => setPaletteOpen(true)} onOpenCapture={() => setCaptureOpen(true)} />
           <main className="min-h-0 flex-1 overflow-y-auto">{children}</main>

@@ -13,3 +13,10 @@ export function contentHref(relPath: string): string {
   if (p.startsWith("journal/")) return "/journal/" + p.split("/").pop();
   return "/inbox";
 }
+
+/** 页面引用（任务关联 / 补全候选等 UI 用的最小形状） */
+export interface PageRef {
+  id: string;
+  title: string;
+  path: string;
+}
