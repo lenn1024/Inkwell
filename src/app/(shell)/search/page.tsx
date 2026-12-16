@@ -30,7 +30,7 @@ export default async function SearchPage({
             name="q"
             defaultValue={query}
             autoFocus
-            placeholder="搜索页面、笔记、日记、任务…"
+            placeholder="搜索页面、笔记、日记、任务、收藏…"
             className="h-10 w-full rounded-btn border border-hairline bg-surface px-3 text-sm text-ink outline-none transition-colors placeholder:text-ink-tertiary focus:border-accent"
           />
           <button
@@ -71,10 +71,11 @@ const TYPE_LABEL: Record<SearchHit["type"], string> = {
   journal: "日记",
   inbox: "收件箱",
   task: "任务",
+  bookmark: "收藏",
 };
 
 function groupHits(hits: SearchHit[]): { type: SearchHit["type"]; hits: SearchHit[] }[] {
-  const order: SearchHit["type"][] = ["wiki", "note", "journal", "inbox", "task"];
+  const order: SearchHit["type"][] = ["wiki", "note", "journal", "inbox", "task", "bookmark"];
   const map = new Map<SearchHit["type"], SearchHit[]>();
   for (const hit of hits) {
     const arr = map.get(hit.type) ?? [];
@@ -85,8 +86,13 @@ function groupHits(hits: SearchHit[]): { type: SearchHit["type"]; hits: SearchHi
 }
 
 function SearchRow({ hit }: { hit: SearchHit }) {
-  const href = hit.type === "task" ? "/tasks" : contentPathHref(hit.path);
-  const crumbs = hit.path ? hit.path.replace(/\.md$/, "").split("/") : ["任务"];
+  const href =
+    hit.type === "task" ? "/tasks" : hit.type === "bookmark" ? `/bookmarks/${hit.id}` : contentPathHref(hit.path);
+  const crumbs = hit.path
+    ? hit.path.replace(/\.md$/, "").split("/")
+    : hit.type === "bookmark"
+      ? ["稍后读"]
+      : ["任务"];
   return (
     <li>
       <Link

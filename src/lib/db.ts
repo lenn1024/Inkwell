@@ -168,6 +168,12 @@ function migrate(db: Database.Database): void {
     db.exec("ALTER TABLE tasks ADD COLUMN page_id TEXT");
     db.prepare("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('version', '4')").run();
   }
+  if (current < 5) {
+    // v5：收藏元信息（favicon 落盘路径）+ 高亮摘录（JSON 数组字符串）。
+    db.exec("ALTER TABLE bookmarks ADD COLUMN favicon TEXT");
+    db.exec("ALTER TABLE bookmarks ADD COLUMN highlights TEXT NOT NULL DEFAULT '[]'");
+    db.prepare("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('version', '5')").run();
+  }
 }
 
 /** FTS 同步：delete + insert（普通 FTS5 表，自带内容副本） */

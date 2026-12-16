@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { ListTodo, PanelLeft, PenLine, Repeat } from "lucide-react";
+import { Bookmark, ListTodo, PanelLeft, PenLine, Repeat } from "lucide-react";
 import { Sidebar } from "./Sidebar";
 import { Topbar } from "./Topbar";
 import { CommandPalette, type PaletteAction } from "@/components/palette/CommandPalette";
@@ -56,6 +56,12 @@ export function AppShell({ children, indexCount = 0 }: { children: React.ReactNo
       label: "新建习惯",
       icon: <Repeat size={16} strokeWidth={1.5} />,
       run: () => router.push("/habits?new=1"),
+    },
+    {
+      id: "new-bookmark",
+      label: "新建收藏",
+      icon: <Bookmark size={16} strokeWidth={1.5} />,
+      run: () => router.push("/bookmarks?new=1"),
     },
     {
       id: "toggle-sidebar",

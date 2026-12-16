@@ -313,6 +313,14 @@
   border-bottom-style: solid;
 }
 
+/* 阅读笔记 ==高亮==（§6.4）：暖色底纹，不抢正文 */
+.tiptap-prose mark[data-paper-highlight] {
+  background: var(--tl-paper-highlight);
+  color: var(--tl-paper-ink);
+  padding: 0.05em 0.15em;
+  border-radius: 2px;
+}
+
 /* Placeholder 扩展的空态提示 */
 .tiptap-prose p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);

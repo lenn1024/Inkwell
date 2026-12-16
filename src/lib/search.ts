@@ -7,7 +7,7 @@ import { getDb } from "./db";
  * 返回扁平命中数组，调用方按 type 分组渲染。
  */
 
-export type SearchHitType = "wiki" | "note" | "journal" | "inbox" | "task";
+export type SearchHitType = "wiki" | "note" | "journal" | "inbox" | "task" | "bookmark";
 
 export interface SearchHit {
   id: string;
@@ -74,6 +74,14 @@ export function searchAll(query: string, limit = 24): SearchHit[] {
     )
     .all(pat, pat) as { id: string; title: string }[];
 
+  const bookmarks = db
+    .prepare(
+      `SELECT id, title FROM bookmarks
+       WHERE status != 'archived' AND (title LIKE ? ESCAPE '\\' OR url LIKE ? ESCAPE '\\' OR tags LIKE ? ESCAPE '\\' OR reading_notes LIKE ? ESCAPE '\\')
+       LIMIT 8`,
+    )
+    .all(pat, pat, pat, pat) as { id: string; title: string }[];
+
   const hits: SearchHit[] = pages.map((r) => ({
     id: r.id,
     type: (r.type as SearchHitType) ?? "wiki",
@@ -81,5 +89,6 @@ export function searchAll(query: string, limit = 24): SearchHit[] {
     path: r.path,
   }));
   for (const t of tasks) hits.push({ id: t.id, type: "task", title: t.title, path: "" });
+  for (const b of bookmarks) hits.push({ id: b.id, type: "bookmark", title: b.title, path: "" });
   return hits;
 }
