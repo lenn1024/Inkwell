@@ -202,6 +202,7 @@ export function PageEditor({ page, pages, docTitle }: PageEditorProps) {
           type="button"
           onClick={() => setPropsOpen(true)}
           title="页面属性"
+          aria-label="页面属性"
           className="absolute right-3 top-3 z-10 rounded-btn p-1.5 text-paper-ink-subtle transition-colors hover:bg-paper-tint hover:text-paper-ink-muted"
         >
           <SlidersHorizontal size={14} strokeWidth={1.5} />

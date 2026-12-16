@@ -22,8 +22,7 @@ export async function GET(
   { params }: { params: Promise<{ path: string[] }> },
 ) {
   const { path: segments } = await params;
-  // 防目录穿越：拒绝 . / .. / 反斜杠 / 盘符
-  const joined = segments.join("/");
+  // 防目录穿越：拒绝 . / .. / 反斜杠 / 盘符 / 前导点隐藏段
   if (
     segments.length === 0 ||
     segments.some((s) => s === "." || s === ".." || s.includes("\\") || s.includes(":") || s.startsWith("."))

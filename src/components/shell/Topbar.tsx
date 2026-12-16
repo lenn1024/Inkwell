@@ -88,6 +88,7 @@ export function Topbar({
         type="button"
         onClick={onOpenCapture}
         title="快速捕捉（⌘⇧A）"
+        aria-label="快速捕捉（⌘⇧A）"
         className="flex size-7 items-center justify-center rounded-btn text-ink-subtle transition-colors duration-150 hover:bg-surface-2 hover:text-ink"
       >
         <PenLine size={14} strokeWidth={1.5} />

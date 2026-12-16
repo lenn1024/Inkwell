@@ -52,6 +52,7 @@ function NewPageButton() {
     <button
       type="button"
       title="新建页面"
+      aria-label="新建页面"
       disabled={creating}
       onClick={() => {
         setCreating(true);

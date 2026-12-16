@@ -62,13 +62,17 @@ describe("searchAll（集成 · data/app.db 实际数据）", () => {
 
   it("命中带路径与类型", () => {
     const hits = searchAll("咖啡");
+    expect(hits.length).toBeGreaterThanOrEqual(1);
     for (const h of hits) {
       expect(typeof h.id).toBe("string");
       expect(h.id.length).toBeGreaterThan(0);
-      if (h.type !== "task") {
-        expect(h.path.endsWith(".md")).toBe(true);
+      // task 与 bookmark 来自 SQLite 表，无 md 路径；其余命中应带 .md 路径
+      if (h.type !== "task" && h.type !== "bookmark") {
+        expect(h.path?.endsWith(".md")).toBe(true);
       }
     }
+    // 收藏命中（M4+）：正文/标签含「咖啡」的收藏应出现
+    expect(hits.some((h) => h.type === "bookmark")).toBe(true);
   });
 
   it("不存在的词无命中", () => {

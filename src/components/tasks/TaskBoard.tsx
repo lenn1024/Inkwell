@@ -349,6 +349,7 @@ function TaskRowItem(props: {
             <Link
               href={contentHref(linkedPage.path)}
               title={`打开关联页面：${linkedPage.title}`}
+              aria-label={`打开关联页面：${linkedPage.title}`}
               className="text-ink-tertiary transition-colors hover:text-accent"
             >
               <Link2 size={13} strokeWidth={1.5} />
@@ -383,7 +384,7 @@ function TaskRowItem(props: {
                 onKeyDown={(e) => {
                   if (e.key === "Enter") {
                     e.preventDefault();
-                    draftDue !== (task.due_date ?? "") && props.onSetDue(draftDue);
+                    if (draftDue !== (task.due_date ?? "")) props.onSetDue(draftDue);
                   }
                 }}
                 className="rounded-btn border border-hairline-strong bg-surface px-2 py-1 font-mono text-xs text-ink outline-none focus:border-accent"

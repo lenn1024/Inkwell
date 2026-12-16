@@ -127,6 +127,7 @@ function ActionButton({
     <button
       type="button"
       title={title}
+      aria-label={label || title}
       disabled={busy}
       onClick={onClick}
       className={`flex items-center gap-1 rounded-btn px-2 py-1 text-[11px] transition-colors disabled:opacity-40 ${

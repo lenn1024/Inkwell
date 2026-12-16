@@ -2,10 +2,19 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Keyboard } from "lucide-react";
 import { NAV_SECTIONS, NAV_SETTINGS, type NavItem } from "./nav";
 import { cn } from "@/lib/utils";
 
-export function Sidebar({ collapsed, indexCount = 0 }: { collapsed: boolean; indexCount?: number }) {
+export function Sidebar({
+  collapsed,
+  indexCount = 0,
+  onOpenShortcuts,
+}: {
+  collapsed: boolean;
+  indexCount?: number;
+  onOpenShortcuts: () => void;
+}) {
   return (
     <aside
       data-collapsed={collapsed}
@@ -49,11 +58,25 @@ export function Sidebar({ collapsed, indexCount = 0 }: { collapsed: boolean; ind
         ))}
       </nav>
 
-      {/* 底部：索引状态 + 设置 */}
+      {/* 底部：索引状态 + 设置 + 快捷键帮助 */}
       <div className="border-t border-hairline px-2 py-2">
-        <ul className="flex flex-col gap-0.5">
-          <SidebarLink item={NAV_SETTINGS} collapsed={collapsed} />
-        </ul>
+        <div className="flex items-center gap-1">
+          <ul className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <SidebarLink item={NAV_SETTINGS} collapsed={collapsed} />
+          </ul>
+          <button
+            type="button"
+            onClick={onOpenShortcuts}
+            aria-label="快捷键帮助（⌘⇧?）"
+            title="快捷键帮助（⌘⇧?）"
+            className={cn(
+              "flex size-8 shrink-0 items-center justify-center rounded-btn text-ink-tertiary transition-colors duration-150 hover:bg-surface-2 hover:text-ink-subtle",
+              collapsed && "mx-auto",
+            )}
+          >
+            <Keyboard size={15} strokeWidth={1.5} aria-hidden />
+          </button>
+        </div>
         {!collapsed && (
           <p className="mt-2 flex items-center gap-1.5 px-2 text-[11px] text-ink-tertiary">
             <span

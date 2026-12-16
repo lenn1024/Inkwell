@@ -352,6 +352,7 @@ function BookmarkCard({ bookmark, activeTag }: { bookmark: BookmarkRow; activeTa
           <Link
             href={`/bookmarks/${bookmark.id}`}
             title={notes ? "阅读笔记" : "写阅读笔记"}
+            aria-label={notes ? "阅读笔记" : "写阅读笔记"}
             className={`flex h-6 w-6 items-center justify-center rounded-btn transition-colors hover:bg-surface-2 ${
               notes ? "text-accent" : "text-ink-tertiary"
             }`}
@@ -362,6 +363,7 @@ function BookmarkCard({ bookmark, activeTag }: { bookmark: BookmarkRow; activeTa
             type="button"
             onClick={onDelete}
             title="删除收藏"
+            aria-label="删除收藏"
             className="flex h-6 w-6 items-center justify-center rounded-btn text-ink-tertiary opacity-0 transition-all hover:bg-danger/10 hover:text-danger group-hover:opacity-100"
           >
             <Trash2 size={13} />
