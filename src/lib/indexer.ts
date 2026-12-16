@@ -10,6 +10,7 @@ export interface IndexedPageRow {
   aliases: string;
   tags: string;
   word_count: number;
+  pinned: number;
   created_at: string;
   updated_at: string;
 }
@@ -41,11 +42,11 @@ export function indexPage(relPath: string): string | null {
 
   const wordCount = countWords(body);
   db.prepare(
-    `INSERT INTO pages(id, path, type, title, aliases, tags, word_count, created_at, updated_at)
-     VALUES (@id, @path, @type, @title, @aliases, @tags, @word_count, @created_at, @updated_at)
+    `INSERT INTO pages(id, path, type, title, aliases, tags, word_count, pinned, created_at, updated_at)
+     VALUES (@id, @path, @type, @title, @aliases, @tags, @word_count, @pinned, @created_at, @updated_at)
      ON CONFLICT(id) DO UPDATE SET
        path = @path, type = @type, title = @title, aliases = @aliases, tags = @tags,
-       word_count = @word_count, updated_at = @updated_at`,
+       word_count = @word_count, pinned = @pinned, updated_at = @updated_at`,
   ).run({
     id: fm.id,
     path: page.relPath,
@@ -54,6 +55,7 @@ export function indexPage(relPath: string): string | null {
     aliases: fm.aliases.join(", "),
     tags: fm.tags.join(", "),
     word_count: wordCount,
+    pinned: fm.pinned ? 1 : 0,
     created_at: fm.created,
     updated_at: fm.updated,
   });
@@ -128,8 +130,8 @@ export function rebuildAll(): number {
   return files.length;
 }
 
-function countWords(body: string): number {
-  // 中文按字计，拉丁按词计
+/** 字数统计：中文按字计，拉丁按词计 */
+export function countWords(body: string): number {
   const cjk = (body.match(/[\u4e00-\u9fff\u3400-\u4dbf]/g) ?? []).length;
   const latin = (body.match(/[A-Za-z0-9]+/g) ?? []).length;
   return cjk + latin;
@@ -145,6 +147,56 @@ export function listWikiPageRefs(): { id: string; title: string; path: string }[
   return getDb()
     .prepare("SELECT id, title, path FROM pages WHERE type = 'wiki' ORDER BY title")
     .all() as { id: string; title: string; path: string }[];
+}
+
+/** 查询：全部内容页轻量引用（日记/笔记编辑器的 wikilink 补全候选） */
+export function listAllPageRefs(): { id: string; title: string; path: string }[] {
+  return getDb()
+    .prepare("SELECT id, title, path FROM pages WHERE type != 'inbox' ORDER BY title")
+    .all() as { id: string; title: string; path: string }[];
+}
+
+export interface NoteListRow {
+  id: string;
+  path: string;
+  title: string;
+  tags: string;
+  pinned: number;
+  updated_at: string;
+}
+
+/** 查询：笔记列表（置顶优先，再按更新时间倒序） */
+export function listNotes(): NoteListRow[] {
+  return getDb()
+    .prepare("SELECT id, path, title, tags, pinned, updated_at FROM pages WHERE type = 'note' ORDER BY pinned DESC, updated_at DESC")
+    .all() as NoteListRow[];
+}
+
+/** 查询：有日记文件的日期集合（月历圆点），返回 YYYY-MM-DD */
+export function getJournalDates(): Set<string> {
+  const rows = getDb()
+    .prepare("SELECT path FROM pages WHERE type = 'journal'")
+    .all() as { path: string }[];
+  const out = new Set<string>();
+  for (const r of rows) {
+    const m = /journal\/\d{4}\/(\d{4}-\d{2}-\d{2})\.md$/.exec(r.path);
+    if (m) out.add(m[1]);
+  }
+  return out;
+}
+
+export interface InboxRow {
+  id: string;
+  path: string;
+  title: string;
+  created_at: string;
+}
+
+/** 查询：收件箱（快速捕捉暂存） */
+export function listInbox(): InboxRow[] {
+  return getDb()
+    .prepare("SELECT id, path, title, created_at FROM pages WHERE type = 'inbox' ORDER BY created_at DESC")
+    .all() as InboxRow[];
 }
 
 /** 查询：按相对路径取页面行 */

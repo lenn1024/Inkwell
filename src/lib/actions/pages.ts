@@ -171,3 +171,23 @@ export async function deletePage(input: { id: string }): Promise<ActionResult<vo
 export async function createGhostPage(input: { title: string }): Promise<ActionResult<{ id: string; path: string }>> {
   return createPage({ title: input.title });
 }
+
+/** 笔记置顶/取消置顶（写回 frontmatter） */
+export async function setPinned(input: { id: string; pinned: boolean }): Promise<ActionResult<void>> {
+  const parsed = z.object({ id: z.string().min(1), pinned: z.boolean() }).parse(input);
+  const db = getDb();
+  const page = db.prepare("SELECT id, path FROM pages WHERE id = ?").get(parsed.id) as
+    | { id: string; path: string }
+    | undefined;
+  if (!page) return { ok: false, error: "页面不存在" };
+  const disk = readPageFile(page.path);
+  if (!disk) return { ok: false, error: "文件不存在（可能被外部删除）" };
+  writePageFile({
+    frontmatter: { ...disk.frontmatter, pinned: parsed.pinned, updated: nowIso() },
+    body: disk.body,
+    relPath: page.path,
+  });
+  indexPage(page.path);
+  refresh();
+  return { ok: true };
+}

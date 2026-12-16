@@ -1,13 +1,13 @@
 import Database from "better-sqlite3";
 import { mkdirSync } from "node:fs";
 import { DB_PATH, DATA_DIR } from "./paths";
+import { readPageFile } from "./content";
 
 /**
  * SQLite 单例：仅索引与结构化数据，文件才是真相。
  * 应用内 CRUD 在写文件后同步更新索引（同一事务性的 action 内）。
  */
 declare global {
-  // eslint-disable-next-line no-var
   var __isle_db: Database.Database | undefined;
 }
 
@@ -135,6 +135,33 @@ function migrate(db: Database.Database): void {
     }
     db.prepare("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('version', '2')").run();
   }
+  if (current < 3) {
+    // v3：pages.pinned（笔记置顶排序用）+ FTS 加 id 列（搜索命中直接回查页面，
+    // 不再依赖 djb2 rowid 反查）。
+    db.exec("ALTER TABLE pages ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0");
+    db.exec("DROP TABLE IF EXISTS pages_fts");
+    db.exec(/* sql */ `
+      CREATE VIRTUAL TABLE pages_fts USING fts5(
+        id UNINDEXED,
+        title,
+        aliases,
+        content,
+        tokenize = 'trigram'
+      );
+    `);
+    // 回填：元数据来自 pages 表，正文读文件（文件缺失给空串）
+    const rows = db
+      .prepare("SELECT id, path, title, aliases FROM pages")
+      .all() as { id: string; path: string; title: string; aliases: string }[];
+    const insert = db.prepare(
+      "INSERT INTO pages_fts(rowid, id, title, aliases, content) VALUES (?, ?, ?, ?, ?)",
+    );
+    for (const r of rows) {
+      const body = readPageFile(r.path)?.body ?? "";
+      insert.run(ftsRowid(r.id), r.id, r.title, r.aliases, body);
+    }
+    db.prepare("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('version', '3')").run();
+  }
 }
 
 /** FTS 同步：delete + insert（普通 FTS5 表，自带内容副本） */
@@ -144,12 +171,9 @@ export function ftsUpsert(
 ): void {
   const rowid = ftsRowid(page.id);
   db.prepare("DELETE FROM pages_fts WHERE rowid = ?").run(rowid);
-  db.prepare("INSERT INTO pages_fts(rowid, title, aliases, content) VALUES (?, ?, ?, ?)").run(
-    rowid,
-    page.title,
-    page.aliases,
-    page.content,
-  );
+  db.prepare(
+    "INSERT INTO pages_fts(rowid, id, title, aliases, content) VALUES (?, ?, ?, ?, ?)",
+  ).run(rowid, page.id, page.title, page.aliases, page.content);
 }
 
 export function ftsDelete(db: Database.Database, id: string): void {

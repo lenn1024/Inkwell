@@ -1,4 +1,3 @@
-import type { Node } from "@tiptap/core";
 import { mergeAttributes, Node as TiptapNode } from "@tiptap/core";
 import type { MarkdownIt } from "markdown-it";
 import { wikilinkIt } from "./wikilink-it";
@@ -47,7 +46,7 @@ export const WikiLink = TiptapNode.create<WikilinkOptions>({
     return [{ tag: `span[data-wikilink]` }];
   },
 
-  renderHTML({ HTMLAttributes, node }) {
+  renderHTML({ node }) {
     const target = node.attrs.target as string | null;
     const alias = node.attrs.alias as string | null;
     return [

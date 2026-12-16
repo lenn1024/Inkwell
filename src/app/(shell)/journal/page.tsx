@@ -1,15 +1,14 @@
 import type { Metadata } from "next";
-import { Calendar } from "lucide-react";
-import { EmptyState } from "@/components/ui/EmptyState";
+import { getJournalDates } from "@/lib/indexer";
+import { JournalCalendar } from "@/components/journal/JournalCalendar";
 
 export const metadata: Metadata = { title: "日记" };
 
 export default function JournalPage() {
+  const journalDates = getJournalDates();
   return (
-    <EmptyState
-      icon={Calendar}
-      title="日记"
-      description="月历导航与每日模板将在里程碑 M2 就绪。"
-    />
+    <div className="min-h-0 flex-1 overflow-y-auto bg-canvas px-4 py-6">
+      <JournalCalendar journalDates={journalDates} />
+    </div>
   );
 }

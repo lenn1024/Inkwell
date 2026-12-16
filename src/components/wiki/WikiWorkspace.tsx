@@ -7,7 +7,8 @@ import { ChevronDown, ChevronRight, FileText, Folder, Link2, Plus } from "lucide
 import type { TreeNode } from "@/lib/indexer";
 import { createPage } from "@/lib/actions/pages";
 import type { BacklinkItem, PageRef, WikiPageData } from "./types";
-import { PageEditor, pageHref } from "./PageEditor";
+import { PageEditor } from "./PageEditor";
+import { contentHref } from "@/lib/routes";
 
 export interface WikiWorkspaceProps {
   page: WikiPageData;
@@ -56,7 +57,7 @@ function NewPageButton() {
         setCreating(true);
         void createPage({ title: "未命名" }).then((res) => {
           setCreating(false);
-          if (res.ok && res.data) router.push(pageHref(res.data.path));
+          if (res.ok && res.data) router.push(contentHref(res.data.path));
           else router.refresh();
         });
       }}
@@ -108,7 +109,7 @@ function PageRow({ node, active, depth }: { node: TreeNode; active: boolean; dep
   return (
     <li>
       <Link
-        href={pageHref(node.path)}
+        href={contentHref(node.path)}
         className={`flex items-center gap-1.5 rounded-btn px-2 py-1 text-sm ${
           active ? "bg-surface-2 text-ink" : "text-ink-muted hover:bg-surface-3"
         }`}
@@ -135,7 +136,7 @@ function BacklinksPanel({ backlinks }: { backlinks: BacklinkItem[] }) {
           {backlinks.map((b) => (
             <li key={b.id}>
               <Link
-                href={pageHref(b.path)}
+                href={contentHref(b.path)}
                 title={b.snippet}
                 className="block rounded-btn px-2 py-1.5 text-sm text-ink-muted hover:bg-surface-3"
               >

@@ -322,6 +322,53 @@
   pointer-events: none;
 }
 
+/* 任务清单（日记/笔记里的 `- [ ]`）：纸面复选框 + 左对齐 */
+.tiptap-prose ul[data-type="taskList"] {
+  list-style: none;
+  padding-left: 0.15em;
+}
+.tiptap-prose ul[data-type="taskList"] ul[data-type="taskList"] {
+  padding-left: 1.5em;
+}
+.tiptap-prose ul[data-type="taskList"] li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5em;
+}
+.tiptap-prose ul[data-type="taskList"] li > label {
+  flex: 0 0 auto;
+  margin-top: 0.4em;
+  user-select: none;
+  line-height: 1;
+}
+.tiptap-prose ul[data-type="taskList"] li > div {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.tiptap-prose ul[data-type="taskList"] input[type="checkbox"] {
+  accent-color: var(--tl-paper-accent);
+  width: 1em;
+  height: 1em;
+  margin: 0;
+  cursor: pointer;
+}
+.tiptap-prose ul[data-type="taskList"] li[data-checked="true"] > div {
+  color: var(--tl-paper-ink-subtle);
+  text-decoration: line-through;
+  text-decoration-color: var(--tl-paper-hairline-strong);
+}
+
+/* 日记/笔记的页外标题（标题不进正文，H1 语义保留给文档结构） */
+.paper-doc-title {
+  font-family: var(--font-serif);
+  font-size: 34px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  color: var(--tl-paper-ink);
+  margin: 0 0 0.75em;
+}
+
   /* 尊重减弱动效 */
 @media (prefers-reduced-motion: reduce) {
   *,

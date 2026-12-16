@@ -11,6 +11,8 @@ export interface PageFrontmatter {
   type: "wiki" | "note" | "journal" | "inbox";
   created: string;
   updated: string;
+  /** 笔记置顶（仅 notes 列表用；false 时省略不写盘） */
+  pinned?: boolean;
 }
 
 export interface PageFile {
@@ -29,6 +31,7 @@ export function serializeFrontmatter(fm: PageFrontmatter): string {
   lines.push(`aliases: [${fm.aliases.map(quoteYaml).join(", ")}]`);
   lines.push(`tags: [${fm.tags.map(quoteYaml).join(", ")}]`);
   lines.push(`type: ${fm.type}`);
+  if (fm.pinned) lines.push("pinned: true");
   lines.push(`created: ${fm.created}`);
   lines.push(`updated: ${fm.updated}`);
   return lines.join("\n");
@@ -64,6 +67,8 @@ export function parseFrontmatter(raw: string): { fm: Partial<PageFrontmatter>; b
       }
     } else if (key === "id" || key === "title" || key === "type" || key === "created" || key === "updated") {
       fm[key] = unquoteYaml(value) as never;
+    } else if (key === "pinned") {
+      fm.pinned = value === "true";
     }
   }
   return { fm, body: raw.slice(m[0].length) };
@@ -95,6 +100,7 @@ export function readPageFile(relPath: string): PageFile | null {
       type: (fm.type as PageFile["frontmatter"]["type"]) ?? "wiki",
       created: fm.created ?? nowIso(),
       updated: fm.updated ?? nowIso(),
+      pinned: fm.pinned ?? false,
     },
     body,
     relPath: relPath.split(path.sep).join("/"),
@@ -141,6 +147,7 @@ export function newPageFile(opts: {
   body?: string;
   tags?: string[];
   aliases?: string[];
+  pinned?: boolean;
 }): PageFile {
   const now = nowIso();
   return {
@@ -152,25 +159,29 @@ export function newPageFile(opts: {
       type: opts.type,
       created: now,
       updated: now,
+      ...(opts.pinned ? { pinned: true } : {}),
     },
     body: opts.body ?? "",
     relPath: opts.relPath,
   };
 }
 
-/** 列出 content/ 下所有 .md 的相对路径（POSIX 风格） */
+/** 列出 content/ 下所有 .md 的相对路径（POSIX 风格）；跳过 templates/（模板不是内容页） */
 export function listAllMdFiles(): string[] {
   const out: string[] = [];
-  const walk = (dir: string) => {
+  const walk = (dir: string, rel: string) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       if (entry.name.startsWith(".")) continue;
       const abs = path.join(dir, entry.name);
-      if (entry.isDirectory()) walk(abs);
-      else if (entry.isFile() && entry.name.endsWith(".md")) {
-        out.push(path.relative(CONTENT_DIR, abs).split(path.sep).join("/"));
+      const childRel = rel ? `${rel}/${entry.name}` : entry.name;
+      if (entry.isDirectory()) {
+        if (childRel === "templates") continue;
+        walk(abs, childRel);
+      } else if (entry.isFile() && entry.name.endsWith(".md")) {
+        out.push(childRel);
       }
     }
   };
-  if (fs.existsSync(CONTENT_DIR)) walk(CONTENT_DIR);
+  if (fs.existsSync(CONTENT_DIR)) walk(CONTENT_DIR, "");
   return out.sort();
 }

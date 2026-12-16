@@ -5,11 +5,15 @@ import { useRouter } from "next/navigation";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { Placeholder } from "@tiptap/extensions";
+import TaskList from "@tiptap/extension-task-list";
+import TaskItem from "@tiptap/extension-task-item";
 import { Markdown } from "tiptap-markdown";
 import { SlidersHorizontal } from "lucide-react";
 import { WikiLink } from "@/lib/markdown/Wikilink";
 import { updatePage, createGhostPage } from "@/lib/actions/pages";
 import { resetSaveIndicator, setSaveIndicator } from "@/lib/save-indicator";
+import { useGlobalHotkeys } from "@/lib/hotkeys";
+import { contentHref } from "@/lib/routes";
 import type { PageRef, WikiPageData } from "./types";
 import { WikilinkSuggest } from "./WikilinkSuggest";
 import { PageProperties } from "./PageProperties";
@@ -22,12 +26,14 @@ function getMarkdown(editor: Editor): string | null {
   return typeof md?.getMarkdown === "function" ? md.getMarkdown() : null;
 }
 
-/** 页面路径 → /wiki 路由 href */
-export function pageHref(path: string): string {
-  return `/wiki/${path.replace(/^wiki\//, "").replace(/\.md$/, "")}`;
+export interface PageEditorProps {
+  page: WikiPageData;
+  pages: PageRef[];
+  /** 页面标题不在正文里时（日记/笔记）由外部传入，渲染在编辑区上方 */
+  docTitle?: string;
 }
 
-export function PageEditor({ page, pages }: { page: WikiPageData; pages: PageRef[] }) {
+export function PageEditor({ page, pages, docTitle }: PageEditorProps) {
   const router = useRouter();
   const initialRef = React.useRef(page.body);
   const [suggest, setSuggest] = React.useState<{ from: number; query: string } | null>(null);
@@ -41,6 +47,8 @@ export function PageEditor({ page, pages }: { page: WikiPageData; pages: PageRef
     immediatelyRender: false,
     extensions: [
       StarterKit,
+      TaskList,
+      TaskItem.configure({ nested: true }),
       Placeholder.configure({ placeholder: "开始书写…" }),
       WikiLink,
       Markdown.configure({ html: false, breaks: false, linkify: false }),
@@ -57,10 +65,10 @@ export function PageEditor({ page, pages }: { page: WikiPageData; pages: PageRef
 
         const existing = pages.find((p) => p.title === wikilink);
         if (existing) {
-          router.push(pageHref(existing.path));
+          router.push(contentHref(existing.path));
         } else {
           void createGhostPage({ title: wikilink }).then((res) => {
-            if (res.ok && res.data) router.push(pageHref(res.data.path));
+            if (res.ok && res.data) router.push(contentHref(res.data.path));
           });
         }
         return true;
@@ -120,6 +128,10 @@ export function PageEditor({ page, pages }: { page: WikiPageData; pages: PageRef
     };
   }, [editor]);
 
+  // ⌘S/Ctrl+S 立即保存（调 autosave 的 saveNow）
+  const saveNowRef = React.useRef<() => void>(() => {});
+  useGlobalHotkeys([{ combo: "mod+s", inEditor: true, handler: () => saveNowRef.current() }]);
+
   // ---- autosave：去抖 800ms + blur 立即 ----
   React.useEffect(() => {
     if (!editor) return;
@@ -146,6 +158,7 @@ export function PageEditor({ page, pages }: { page: WikiPageData; pages: PageRef
         setSaveIndicator("dirty");
       }
     };
+    saveNowRef.current = () => void saveNow();
 
     const handler = () => {
       const markdown = getMarkdown(editor);
@@ -193,6 +206,7 @@ export function PageEditor({ page, pages }: { page: WikiPageData; pages: PageRef
         >
           <SlidersHorizontal size={14} strokeWidth={1.5} />
         </button>
+        {docTitle && <h1 className="paper-doc-title">{docTitle}</h1>}
         <EditorContent editor={editor} />
         {editor && suggest && (
           <WikilinkSuggest

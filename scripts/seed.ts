@@ -137,7 +137,7 @@ function main(): void {
     fs.mkdirSync(path.dirname(dailyTpl), { recursive: true });
     fs.writeFileSync(
       dailyTpl,
-      `---\ntitle: 日记模板\ntype: note\n---\n\n## 今日待办\n\n- \n\n## 记录\n\n\n## 感悟\n\n`,
+      `---\ntitle: 日记模板\ntype: note\n---\n\n## 今日待办\n\n- [ ] \n\n## 记录\n\n\n## 感悟\n\n`,
       "utf8",
     );
   }

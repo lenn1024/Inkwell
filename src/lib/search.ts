@@ -1,0 +1,85 @@
+import { getDb } from "./db";
+
+/**
+ * 全局搜索：FTS5 trigram 全文 + 短查询 LIKE 降级（§6.5）。
+ * - 查询（去空白后）≥3 字符 → pages_fts MATCH（title/aliases/content 全文）
+ * - <3 字符 → LIKE 降级（pages.title/aliases/tags + tasks.title/notes）
+ * 返回扁平命中数组，调用方按 type 分组渲染。
+ */
+
+export type SearchHitType = "wiki" | "note" | "journal" | "inbox" | "task";
+
+export interface SearchHit {
+  id: string;
+  type: SearchHitType;
+  title: string;
+  /** content 相对路径（task 无文件，为空串） */
+  path: string;
+}
+
+/** 策略选择：≥3 字符走 FTS（非 use 前缀命名，避免 eslint 误判为 React Hook） */
+export function isShortQuery(q: string): boolean {
+  return [...q.trim()].length < 3;
+}
+
+/** trigram 短语查询：整体加引号，内部双引号转义 */
+export function ftsPhrase(q: string): string {
+  return `"${q.trim().replace(/"/g, '""')}"`;
+}
+
+/** LIKE 模式：%q%（转义 % _ \ 通配符） */
+export function likePattern(q: string): string {
+  return `%${escapeLike(q.trim())}%`;
+}
+
+export function escapeLike(s: string): string {
+  return s.replace(/[\\%_]/g, (c) => `\\${c}`);
+}
+
+interface PageRow {
+  id: string;
+  path: string;
+  type: string;
+  title: string;
+}
+
+export function searchAll(query: string, limit = 24): SearchHit[] {
+  const q = query.trim();
+  if (!q) return [];
+  const db = getDb();
+
+  const pages: PageRow[] = isShortQuery(q)
+    ? (db
+        .prepare(
+          `SELECT id, path, type, title FROM pages
+           WHERE title LIKE ? ESCAPE '\\' OR aliases LIKE ? ESCAPE '\\' OR tags LIKE ? ESCAPE '\\'
+           ORDER BY updated_at DESC LIMIT ?`,
+        )
+        .all(likePattern(q), likePattern(q), likePattern(q), limit) as PageRow[])
+    : (db
+        .prepare(
+          `SELECT p.id, p.path, p.type, p.title
+           FROM pages_fts f JOIN pages p ON p.id = f.id
+           WHERE pages_fts MATCH ?
+           ORDER BY p.updated_at DESC LIMIT ?`,
+        )
+        .all(ftsPhrase(q), limit) as PageRow[]);
+
+  const pat = likePattern(q);
+  const tasks = db
+    .prepare(
+      `SELECT id, title FROM tasks
+       WHERE status != 'archived' AND (title LIKE ? ESCAPE '\\' OR notes LIKE ? ESCAPE '\\')
+       LIMIT 8`,
+    )
+    .all(pat, pat) as { id: string; title: string }[];
+
+  const hits: SearchHit[] = pages.map((r) => ({
+    id: r.id,
+    type: (r.type as SearchHitType) ?? "wiki",
+    title: r.title,
+    path: r.path,
+  }));
+  for (const t of tasks) hits.push({ id: t.id, type: "task", title: t.title, path: "" });
+  return hits;
+}
