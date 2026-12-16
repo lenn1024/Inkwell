@@ -1,0 +1,334 @@
+@import "tailwindcss";
+@import "../styles/tokens.css";
+
+/* ============================================================
+   Tailwind v4 语义 token —— 全部引用 tokens.css 的单一来源
+   ============================================================ */
+@theme {
+  /* 外壳区颜色 */
+  --color-canvas: var(--tl-canvas);
+  --color-surface: var(--tl-surface);
+  --color-surface-2: var(--tl-surface-2);
+  --color-surface-3: var(--tl-surface-3);
+  --color-surface-4: var(--tl-surface-4);
+  --color-hairline: var(--tl-hairline);
+  --color-hairline-strong: var(--tl-hairline-strong);
+  --color-hairline-bright: var(--tl-hairline-bright);
+  --color-ink: var(--tl-ink);
+  --color-ink-muted: var(--tl-ink-muted);
+  --color-ink-subtle: var(--tl-ink-subtle);
+  --color-ink-tertiary: var(--tl-ink-tertiary);
+  --color-accent: var(--tl-accent);
+  --color-accent-hover: var(--tl-accent-hover);
+  --color-focus: var(--tl-focus);
+  --color-success: var(--tl-success);
+  --color-warning: var(--tl-warning);
+  --color-error: var(--tl-error);
+  --color-urgent: var(--tl-urgent);
+  --color-high: var(--tl-high);
+  --color-medium: var(--tl-medium);
+  --color-low: var(--tl-low);
+
+  /* 纸面区颜色 */
+  --color-paper-bg: var(--tl-paper-bg);
+  --color-paper-card: var(--tl-paper-card);
+  --color-paper-tint: var(--tl-paper-tint);
+  --color-paper-hairline: var(--tl-paper-hairline);
+  --color-paper-hairline-strong: var(--tl-paper-hairline-strong);
+  --color-paper-ink: var(--tl-paper-ink);
+  --color-paper-body: var(--tl-paper-body);
+  --color-paper-ink-muted: var(--tl-paper-ink-muted);
+  --color-paper-ink-subtle: var(--tl-paper-ink-subtle);
+  --color-paper-accent: var(--tl-paper-accent);
+  --color-paper-selection: var(--tl-paper-selection);
+  --color-paper-highlight: var(--tl-paper-highlight);
+
+  /* 字体 */
+  --font-ui: var(--font-inter), var(--font-noto-sans-sc), "PingFang SC",
+    "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
+  --font-serif: var(--font-noto-serif-sc), "Source Han Serif SC", "SimSun",
+    Georgia, serif;
+  --font-mono: var(--font-jetbrains-mono), "Cascadia Code", Consolas, monospace;
+  --font-sans: var(--font-ui);
+
+  /* 圆角 */
+  --radius-btn: var(--tl-radius-btn);
+  --radius-card: var(--tl-radius-card);
+  --radius-paper: var(--tl-radius-paper);
+  --radius-chip: var(--tl-radius-chip);
+  --radius-kbd: var(--tl-radius-kbd);
+
+  /* 投影（仅纸页 / 面板 / 弹层 / toast） */
+  --shadow-paper: var(--tl-shadow-paper);
+  --shadow-overlay: var(--tl-shadow-overlay);
+  --shadow-toast: var(--tl-shadow-toast);
+
+  /* 动效 */
+  --ease-quiet: var(--tl-ease);
+
+  /* 动画 */
+  --animate-toast-in: toast-in var(--tl-dur-base) var(--tl-ease) both;
+  --animate-panel-in: panel-in var(--tl-dur-base) var(--tl-ease) both;
+  --animate-fade-in: fade-in var(--tl-dur-fast) var(--tl-ease) both;
+
+  @keyframes toast-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px) scale(0.98);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+  @keyframes panel-in {
+    from {
+      opacity: 0;
+      transform: translateY(-6px) scale(0.99);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}
+
+/* ============================================================
+   基础样式
+   ============================================================ */
+@layer base {
+  html {
+    color-scheme: dark;
+  }
+
+  body {
+    background: var(--tl-canvas);
+    color: var(--tl-ink);
+    font-family: var(--font-ui);
+    font-size: 14px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* 纸面选区（实际类名是 .paper-sheet） */
+  ::selection {
+    background: color-mix(in oklab, var(--tl-accent) 36%, transparent);
+    color: var(--tl-ink);
+  }
+  .paper-sheet ::selection,
+  .paper-sheet * ::selection {
+    background: var(--tl-paper-selection);
+    color: var(--tl-paper-ink);
+  }
+
+  /* focus 可见性：薰衣草 1px 描边 */
+  :focus-visible {
+    outline: 1px solid var(--tl-focus);
+    outline-offset: 1px;
+  }
+
+  /* 滚动条（深色区） */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--tl-hairline-bright) transparent;
+  }
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--tl-hairline-bright);
+    border-radius: 5px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #52525a;
+    background-clip: content-box;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  /* kbd 键位提示 */
+  kbd,
+  .kbd {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    line-height: 1;
+    color: var(--tl-ink-subtle);
+    background: var(--tl-surface-2);
+    border: 1px solid var(--tl-hairline-strong);
+    border-bottom-color: var(--tl-hairline-bright);
+    border-radius: var(--tl-radius-kbd);
+  }
+}
+
+  /* cmdk 命令面板组标题 */
+  [cmdk-group-heading] {
+    padding: 6px 8px;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    color: var(--tl-ink-tertiary);
+  }
+
+/* ============================================================
+   纸面排版（Tiptap 编辑区 · Notion 暖纸风格）
+   正文 paper-body；H1/H2 衬线；链接/双链 paper-accent
+   ============================================================ */
+.tiptap-prose {
+  color: var(--tl-paper-body);
+  font-size: 15px;
+  line-height: 1.8;
+  caret-color: var(--tl-paper-accent);
+  word-break: break-word;
+}
+.tiptap-prose:focus {
+  outline: none;
+}
+.tiptap-prose p {
+  margin: 0;
+}
+.tiptap-prose > * + * {
+  margin-top: 0.85em;
+}
+.tiptap-prose > :first-child {
+  margin-top: 0;
+}
+
+.tiptap-prose h1,
+.tiptap-prose h2 {
+  font-family: var(--font-serif);
+  font-weight: 600;
+  color: var(--tl-paper-ink);
+  letter-spacing: 0.01em;
+}
+.tiptap-prose h1 {
+  font-size: 1.75em;
+  line-height: 1.3;
+  margin-top: 1.6em;
+}
+.tiptap-prose h2 {
+  font-size: 1.4em;
+  line-height: 1.35;
+  margin-top: 1.5em;
+}
+.tiptap-prose h3 {
+  font-size: 1.12em;
+  font-weight: 600;
+  color: var(--tl-paper-ink);
+  margin-top: 1.3em;
+}
+
+.tiptap-prose ul {
+  list-style: disc;
+  padding-left: 1.5em;
+}
+.tiptap-prose ol {
+  list-style: decimal;
+  padding-left: 1.5em;
+}
+.tiptap-prose li {
+  margin: 0.15em 0;
+}
+.tiptap-prose li p {
+  margin: 0;
+}
+
+.tiptap-prose blockquote {
+  border-left: 2px solid var(--tl-paper-hairline-strong);
+  padding-left: 1em;
+  color: var(--tl-paper-ink-muted);
+}
+
+.tiptap-prose code {
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+  color: var(--tl-paper-ink);
+  background: var(--tl-paper-tint);
+  border: 1px solid var(--tl-paper-hairline);
+  border-radius: 4px;
+  padding: 0.08em 0.35em;
+}
+.tiptap-prose pre {
+  background: var(--tl-paper-tint);
+  border: 1px solid var(--tl-paper-hairline);
+  border-radius: 8px;
+  padding: 12px 16px;
+  overflow-x: auto;
+}
+.tiptap-prose pre code {
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: 13px;
+}
+
+.tiptap-prose a {
+  color: var(--tl-paper-accent);
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+}
+.tiptap-prose a:hover {
+  border-bottom-color: var(--tl-paper-accent);
+}
+
+.tiptap-prose hr {
+  border: none;
+  border-top: 1px solid var(--tl-paper-hairline);
+  margin: 2em 0;
+}
+
+/* 双链：已解析 = 实色强调；幽灵 = 灰虚线（点击即建） */
+.tiptap-prose [data-wikilink] {
+  color: var(--tl-paper-accent);
+  cursor: pointer;
+  border-bottom: 1px solid transparent;
+}
+.tiptap-prose [data-wikilink]:hover {
+  border-bottom-color: var(--tl-paper-accent);
+}
+.tiptap-prose [data-wikilink][data-resolved="ghost"] {
+  color: var(--tl-paper-ink-subtle);
+  border-bottom: 1px dashed var(--tl-paper-hairline-strong);
+}
+.tiptap-prose [data-wikilink][data-resolved="ghost"]:hover {
+  color: var(--tl-paper-accent);
+  border-bottom-style: solid;
+}
+
+/* Placeholder 扩展的空态提示 */
+.tiptap-prose p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  color: var(--tl-paper-ink-subtle);
+  float: left;
+  height: 0;
+  pointer-events: none;
+}
+
+  /* 尊重减弱动效 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

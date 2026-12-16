@@ -1,0 +1,86 @@
+/* ============================================================
+   Isle 屿 — Design Tokens (source of truth)
+   双色分区：外壳区(Linear 深色) + 纸面区(暖纸页)
+   此文件是设计常量层；Tailwind 语义 token 在 globals.css @theme
+   中引用这里的值。修改设计时只改本文件。
+   ============================================================ */
+
+:root {
+  /* ---------- 外壳区 Shell (Linear-derived) ---------- */
+  /* 表面阶梯（严禁用投影替代层级） */
+  --tl-canvas: #010102; /* 应用画布，严禁纯黑 */
+  --tl-surface: #0f1011; /* 侧栏 */
+  --tl-surface-2: #141516; /* 列表 / 次级面板 */
+  --tl-surface-3: #18191a; /* 弹层 / 命令面板 */
+  --tl-surface-4: #191a1b; /* 悬停态 / 激活行 */
+
+  /* 发丝线 */
+  --tl-hairline: #23252a;
+  --tl-hairline-strong: #34343a;
+  --tl-hairline-bright: #3e3e44;
+
+  /* 文字阶梯 */
+  --tl-ink: #f7f8f8; /* 主文字 */
+  --tl-ink-muted: #d0d6e0; /* 次文字 */
+  --tl-ink-subtle: #8a8f98; /* 弱文字 / 图标默认 */
+  --tl-ink-tertiary: #62666d; /* 占位 / 辅助 */
+
+  /* 强调色（全系统唯一彩色：品牌 / CTA / focus / 链接 / 选中） */
+  --tl-accent: #5e6ad2;
+  --tl-accent-hover: #828fff;
+  --tl-focus: #5e69d1;
+
+  /* 语义色（仅状态语境，绝不做装饰） */
+  --tl-success: #27a644;
+  --tl-warning: #e8a33d;
+  --tl-error: #eb5757;
+
+  /* 优先级色点 */
+  --tl-urgent: #eb5757;
+  --tl-high: #e8a33d;
+  --tl-medium: #8a8f98;
+  --tl-low: #62666d;
+
+  /* 浮层顶缘高光（弹层质感，勿滥用） */
+  --tl-overlay-highlight: rgba(255, 255, 255, 0.06);
+
+  /* ---------- 纸面区 Paper (Notion-derived) ---------- */
+  --tl-paper-bg: #faf9f5; /* 纸页底，非纯白 */
+  --tl-paper-card: #ffffff; /* 纸上卡片 */
+  --tl-paper-tint: #f3f0e9; /* 纸上嵌套底 */
+  --tl-paper-hairline: #e8e5df;
+  --tl-paper-hairline-strong: #c8c4be;
+  --tl-paper-ink: #191817; /* 纸面标题 */
+  --tl-paper-body: #32302b; /* 纸面正文 */
+  --tl-paper-ink-muted: #6f6c66;
+  --tl-paper-ink-subtle: #9b978e;
+  --tl-paper-accent: #4f59b8; /* 纸上链接/选中，薰衣草的纸上态 */
+  --tl-paper-selection: #e6e0f5;
+  --tl-paper-highlight: #f2e2a0; /* ==高亮== 标记 */
+
+  /* ---------- 圆角 ---------- */
+  --tl-radius-btn: 8px; /* 按钮：矩形，禁 pill */
+  --tl-radius-card: 12px; /* 卡片 */
+  --tl-radius-paper: 16px; /* 纸页 */
+  --tl-radius-chip: 6px; /* chip / 标签 */
+  --tl-radius-kbd: 4px; /* 键位提示 */
+  --tl-radius-pill: 9999px; /* 仅状态徽标 */
+
+  /* ---------- 投影（全系统仅三处：纸页 / 命令面板 / 弹层） ---------- */
+  --tl-shadow-paper: 0 32px 64px -24px rgba(0, 0, 0, 0.6);
+  --tl-shadow-overlay: 0 16px 40px -12px rgba(0, 0, 0, 0.55);
+  --tl-shadow-toast: 0 12px 32px -12px rgba(0, 0, 0, 0.5);
+
+  /* ---------- 动效 ---------- */
+  --tl-ease: cubic-bezier(0.25, 1, 0.25, 1);
+  --tl-dur-fast: 150ms;
+  --tl-dur-base: 200ms;
+
+  /* ---------- 布局常量 ---------- */
+  --tl-sidebar-w: 240px;
+  --tl-sidebar-w-collapsed: 56px;
+  --tl-topbar-h: 48px;
+  --tl-paper-max-w: 672px; /* 纸面栏宽上限 */
+  --tl-paper-pad-x: 64px;
+  --tl-paper-pad-y: 56px;
+}

@@ -1,0 +1,166 @@
+import Database from "better-sqlite3";
+import { mkdirSync } from "node:fs";
+import { DB_PATH, DATA_DIR } from "./paths";
+
+/**
+ * SQLite 单例：仅索引与结构化数据，文件才是真相。
+ * 应用内 CRUD 在写文件后同步更新索引（同一事务性的 action 内）。
+ */
+declare global {
+  // eslint-disable-next-line no-var
+  var __isle_db: Database.Database | undefined;
+}
+
+function createDb(): Database.Database {
+  mkdirSync(DATA_DIR, { recursive: true });
+  const db = new Database(DB_PATH);
+  db.pragma("journal_mode = WAL");
+  db.pragma("foreign_keys = ON");
+  migrate(db);
+  return db;
+}
+
+export function getDb(): Database.Database {
+  if (!globalThis.__isle_db) {
+    globalThis.__isle_db = createDb();
+  }
+  return globalThis.__isle_db;
+}
+
+/** 迁移：单用户本地系统，直接版本化 CREATE TABLE IF NOT EXISTS 即可 */
+const SCHEMA = /* sql */ `
+CREATE TABLE IF NOT EXISTS schema_meta (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS pages (
+  id TEXT PRIMARY KEY,
+  path TEXT NOT NULL UNIQUE,          -- content 相对路径，如 wiki/项目管理.md
+  type TEXT NOT NULL DEFAULT 'wiki',
+  title TEXT NOT NULL,
+  aliases TEXT NOT NULL DEFAULT '',   -- 逗号分隔
+  tags TEXT NOT NULL DEFAULT '',      -- 逗号分隔
+  word_count INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS page_links (
+  source_id TEXT NOT NULL,
+  target_title TEXT NOT NULL,
+  resolved_id TEXT,
+  PRIMARY KEY (source_id, target_title)
+);
+
+CREATE TABLE IF NOT EXISTS tasks (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  notes TEXT,
+  status TEXT NOT NULL DEFAULT 'todo',
+  priority TEXT NOT NULL DEFAULT 'medium',
+  due_date TEXT,
+  area TEXT,
+  created_at TEXT NOT NULL,
+  completed_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS habits (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  color INTEGER NOT NULL DEFAULT 0,
+  cadence TEXT NOT NULL DEFAULT 'daily',
+  target_per_week INTEGER NOT NULL DEFAULT 7,
+  created_at TEXT NOT NULL,
+  archived_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS habit_logs (
+  habit_id TEXT NOT NULL,
+  date TEXT NOT NULL,
+  count INTEGER NOT NULL DEFAULT 1,
+  PRIMARY KEY (habit_id, date)
+);
+
+CREATE TABLE IF NOT EXISTS bookmarks (
+  id TEXT PRIMARY KEY,
+  url TEXT NOT NULL,
+  title TEXT NOT NULL,
+  description TEXT,
+  status TEXT NOT NULL DEFAULT 'inbox',
+  tags TEXT NOT NULL DEFAULT '',
+  reading_notes TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_pages_title ON pages(title);
+CREATE INDEX IF NOT EXISTS idx_page_links_source ON page_links(source_id);
+CREATE INDEX IF NOT EXISTS idx_page_links_target ON page_links(target_title);
+CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status);
+CREATE INDEX IF NOT EXISTS idx_habit_logs_habit ON habit_logs(habit_id);
+`;
+
+function migrate(db: Database.Database): void {
+  // 首次建库时 schema_meta 尚不存在——先建元表再读版本
+  db.exec("CREATE TABLE IF NOT EXISTS schema_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
+  const v = db.prepare("SELECT value FROM schema_meta WHERE key = 'version'").get() as
+    | { value: string }
+    | undefined;
+  const current = v ? Number(v.value) : 0;
+  if (current < 1) {
+    db.exec(SCHEMA);
+    db.prepare("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('version', '1')").run();
+  }
+  if (current < 2) {
+    // v1 的 contentless FTS5（content=''）不允许按 rowid DELETE，
+    // autosave 高频 upsert 会抛 "cannot DELETE from contentless fts5 table"。
+    // v2 起改为自带内容副本的普通 FTS5 表（个人规模下存储代价可忽略）。
+    db.exec("DROP TABLE IF EXISTS pages_fts");
+    db.exec(/* sql */ `
+      CREATE VIRTUAL TABLE pages_fts USING fts5(
+        title, aliases, content,
+        tokenize = 'trigram'
+      );
+    `);
+    // 表是新建的：从 pages 表回填 title/aliases，正文待下次索引补全
+    const rows = db
+      .prepare("SELECT id, title, aliases FROM pages")
+      .all() as { id: string; title: string; aliases: string }[];
+    const insert = db.prepare(
+      "INSERT INTO pages_fts(rowid, title, aliases, content) VALUES (?, ?, ?, ?)",
+    );
+    for (const r of rows) {
+      insert.run(ftsRowid(r.id), r.title, r.aliases, "");
+    }
+    db.prepare("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('version', '2')").run();
+  }
+}
+
+/** FTS 同步：delete + insert（普通 FTS5 表，自带内容副本） */
+export function ftsUpsert(
+  db: Database.Database,
+  page: { id: string; title: string; aliases: string; content: string },
+): void {
+  const rowid = ftsRowid(page.id);
+  db.prepare("DELETE FROM pages_fts WHERE rowid = ?").run(rowid);
+  db.prepare("INSERT INTO pages_fts(rowid, title, aliases, content) VALUES (?, ?, ?, ?)").run(
+    rowid,
+    page.title,
+    page.aliases,
+    page.content,
+  );
+}
+
+export function ftsDelete(db: Database.Database, id: string): void {
+  db.prepare("DELETE FROM pages_fts WHERE rowid = ?").run(ftsRowid(id));
+}
+
+/** FTS 用页面 id 的稳定数值 rowid（djb2 hash，无碰撞处理：个人规模可接受，冲突时重建索引修复） */
+export function ftsRowid(id: string): number {
+  let h = 5381;
+  for (let i = 0; i < id.length; i++) {
+    h = ((h << 5) + h + id.charCodeAt(i)) | 0;
+  }
+  return Math.abs(h) % 2_000_000_000;
+}
