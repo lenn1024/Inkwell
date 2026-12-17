@@ -69,6 +69,7 @@ pnpm test    # vitest 单元测试（日期、双链、搜索、收藏、zip）
 pnpm lint    # eslint
 pnpm build   # 生产构建
 pnpm seed    # 重新生成示例内容
+pnpm reindex # 扫描 data/content 重建 SQLite 索引（外部工具改文件后用）
 ```
 
 技术栈：Next.js 15（App Router, Server Actions）、React 19、Tailwind CSS 4、TipTap 3 + tiptap-markdown、better-sqlite3（FTS5）、zod、vitest。零运行时外部依赖，编辑器内容序列化为纯 Markdown 存储。
@@ -80,5 +81,5 @@ src/
 ├── app/            # 路由（(shell) 布局 + 各页面 + API 导出）
 ├── components/     # shell / notes / tasks / bookmarks / settings …
 ├── lib/            # content、db、indexer、markdown 扩展、actions（Server Actions）
-└── scripts/seed.ts # 示例内容生成
+└── scripts/        # seed.ts 示例内容、reindex.ts 索引重建
 ```

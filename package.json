@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "seed": "tsx scripts/seed.ts"
+    "seed": "tsx scripts/seed.ts",
+    "reindex": "tsx scripts/reindex.ts"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.3.4",
