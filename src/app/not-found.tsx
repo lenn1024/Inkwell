@@ -7,7 +7,7 @@ export default function RootNotFound() {
       <p className="font-mono text-[13px] text-ink-tertiary">404</p>
       <p className="text-[15px] font-medium text-ink">页面不存在</p>
       <Link
-        href="/wiki"
+        href="/journal"
         className="mt-1 flex h-8 items-center rounded-btn border border-hairline bg-surface-2 px-3 text-[13px] text-ink-subtle transition-colors duration-150 hover:border-hairline-strong hover:text-ink"
       >
         回到首页

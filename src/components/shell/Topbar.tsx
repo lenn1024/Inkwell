@@ -2,18 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronRight, PenLine, Search } from "lucide-react";
+import { ChevronRight, Search } from "lucide-react";
 import { ALL_NAV_ITEMS } from "./nav";
 import { Kbd } from "@/components/ui/Kbd";
 import { useSaveIndicator } from "@/lib/save-indicator";
 
-export function Topbar({
-  onOpenPalette,
-  onOpenCapture,
-}: {
-  onOpenPalette: () => void;
-  onOpenCapture: () => void;
-}) {
+export function Topbar({ onOpenPalette }: { onOpenPalette: () => void }) {
   const pathname = usePathname();
   const current = ALL_NAV_ITEMS.find(
     (item) => pathname === item.href || pathname.startsWith(item.href + "/"),
@@ -34,10 +28,10 @@ export function Topbar({
           <ChevronRight size={12} strokeWidth={1.5} />
         </span>
         <Link
-          href={current?.href ?? "/wiki"}
+          href={current?.href ?? "/journal"}
           className="truncate text-[13px] font-medium text-ink-muted transition-colors duration-150 hover:text-ink"
         >
-          {current?.crumb ?? "Wiki"}
+          {current?.crumb ?? "日记"}
         </Link>
       </nav>
 
@@ -81,17 +75,6 @@ export function Topbar({
           <Kbd>⌘</Kbd>
           <Kbd>K</Kbd>
         </span>
-      </button>
-
-      {/* 快速捕捉 */}
-      <button
-        type="button"
-        onClick={onOpenCapture}
-        title="快速捕捉（⌘⇧A）"
-        aria-label="快速捕捉（⌘⇧A）"
-        className="flex size-7 items-center justify-center rounded-btn text-ink-subtle transition-colors duration-150 hover:bg-surface-2 hover:text-ink"
-      >
-        <PenLine size={14} strokeWidth={1.5} />
       </button>
     </header>
   );

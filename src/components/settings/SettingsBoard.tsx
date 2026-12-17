@@ -15,13 +15,10 @@ function formatBytes(n: number): string {
 }
 
 const COUNT_ITEMS: Array<{ key: keyof DataStats["counts"]; label: string }> = [
-  { key: "wiki", label: "Wiki 页" },
   { key: "note", label: "笔记" },
   { key: "journal", label: "日记" },
-  { key: "inbox", label: "收件箱" },
   { key: "tasksOpen", label: "任务 · 进行中" },
   { key: "tasksDone", label: "任务 · 已完成" },
-  { key: "habits", label: "习惯" },
   { key: "bookmarks", label: "收藏" },
 ];
 

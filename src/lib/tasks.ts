@@ -2,7 +2,7 @@ import { getDb } from "./db";
 import { todayStr } from "./dates";
 
 /**
- * 任务与习惯的查询层（SQLite 只存结构化数据，无文件）。
+ * 任务的查询层（SQLite 只存结构化数据，无文件）。
  */
 
 export interface TaskRow {
@@ -73,42 +73,4 @@ export function getTaskById(id: string): TaskRow | undefined {
       "SELECT id, title, notes, status, priority, due_date, area, page_id, sort_order, created_at, completed_at FROM tasks WHERE id = ?",
     )
     .get(id) as TaskRow | undefined;
-}
-
-export interface HabitRow {
-  id: string;
-  name: string;
-  color: number;
-  cadence: string;
-  target_per_week: number;
-  created_at: string;
-  archived_at: string | null;
-}
-
-export interface HabitWithLogs extends HabitRow {
-  /** date → count */
-  logs: Record<string, number>;
-}
-
-/** 习惯 + 全量打卡记录（热力图 / streak 都在客户端纯函数算） */
-export function listHabits(): HabitWithLogs[] {
-  const db = getDb();
-  const habits = db
-    .prepare("SELECT id, name, color, cadence, target_per_week, created_at, archived_at FROM habits WHERE archived_at IS NULL ORDER BY created_at ASC")
-    .all() as HabitRow[];
-  const logRows = db.prepare("SELECT habit_id, date, count FROM habit_logs").all() as {
-    habit_id: string;
-    date: string;
-    count: number;
-  }[];
-  const byHabit = new Map<string, Record<string, number>>();
-  for (const r of logRows) {
-    let m = byHabit.get(r.habit_id);
-    if (!m) {
-      m = {};
-      byHabit.set(r.habit_id, m);
-    }
-    m[r.date] = r.count;
-  }
-  return habits.map((h) => ({ ...h, logs: byHabit.get(h.id) ?? {} }));
 }

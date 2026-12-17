@@ -7,7 +7,7 @@ import { getDb } from "./db";
  * 返回扁平命中数组，调用方按 type 分组渲染。
  */
 
-export type SearchHitType = "wiki" | "note" | "journal" | "inbox" | "task" | "bookmark";
+export type SearchHitType = "note" | "journal" | "task" | "bookmark";
 
 export interface SearchHit {
   id: string;
@@ -84,7 +84,7 @@ export function searchAll(query: string, limit = 24): SearchHit[] {
 
   const hits: SearchHit[] = pages.map((r) => ({
     id: r.id,
-    type: (r.type as SearchHitType) ?? "wiki",
+    type: (r.type as SearchHitType) ?? "note",
     title: r.title,
     path: r.path,
   }));

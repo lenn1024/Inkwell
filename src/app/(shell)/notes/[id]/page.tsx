@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 import { getPageByPath, listAllPageRefs } from "@/lib/indexer";
 import { readPageFile } from "@/lib/content";
-import { PageEditor } from "@/components/wiki/PageEditor";
+import { PageEditor } from "@/components/notes/PageEditor";
 
 interface Params {
   id: string;

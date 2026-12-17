@@ -1,4 +1,5 @@
-export interface WikiPageData {
+/** 笔记/日记编辑页的数据形态（从磁盘 frontmatter + 索引行组装） */
+export interface PageData {
   id: string;
   path: string;
   title: string;
@@ -7,13 +8,6 @@ export interface WikiPageData {
   body: string;
   updatedAt: string;
   wordCount: number;
-}
-
-export interface BacklinkItem {
-  id: string;
-  title: string;
-  path: string;
-  snippet: string;
 }
 
 /** wikilink 补全候选项：现有页面 + 创建新页 */

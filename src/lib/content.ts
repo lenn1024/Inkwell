@@ -8,7 +8,7 @@ export interface PageFrontmatter {
   title: string;
   aliases: string[];
   tags: string[];
-  type: "wiki" | "note" | "journal" | "inbox";
+  type: "note" | "journal";
   created: string;
   updated: string;
   /** 笔记置顶（仅 notes 列表用；false 时省略不写盘） */
@@ -19,7 +19,7 @@ export interface PageFile {
   frontmatter: PageFrontmatter;
   /** 正文（不含 frontmatter 块） */
   body: string;
-  /** content/ 下相对路径，POSIX 风格，如 `wiki/项目管理.md` */
+  /** content/ 下相对路径，POSIX 风格，如 `notes/双链的复利.md` */
   relPath: string;
 }
 
@@ -97,7 +97,7 @@ export function readPageFile(relPath: string): PageFile | null {
       title: fm.title ?? path.basename(relPath, ".md"),
       aliases: fm.aliases ?? [],
       tags: fm.tags ?? [],
-      type: (fm.type as PageFile["frontmatter"]["type"]) ?? "wiki",
+      type: (fm.type as PageFile["frontmatter"]["type"]) ?? "note",
       created: fm.created ?? nowIso(),
       updated: fm.updated ?? nowIso(),
       pinned: fm.pinned ?? false,
@@ -117,7 +117,7 @@ export function writePageFile(page: PageFile): void {
 export function deletePageFile(relPath: string): void {
   const abs = path.join(CONTENT_DIR, relPath);
   fs.rmSync(abs, { force: true });
-  // 清理空目录（只清 wiki/ 下的，不动根）
+  // 清理空目录（content/ 下任意层级，不动 content/ 根）
   let dir = path.dirname(abs);
   while (dir.startsWith(CONTENT_DIR) && dir !== CONTENT_DIR) {
     try {
@@ -127,13 +127,6 @@ export function deletePageFile(relPath: string): void {
       break;
     }
   }
-}
-
-export function movePageFile(from: string, to: string): void {
-  const absFrom = path.join(CONTENT_DIR, from);
-  const absTo = path.join(CONTENT_DIR, to);
-  fs.mkdirSync(path.dirname(absTo), { recursive: true });
-  fs.renameSync(absFrom, absTo);
 }
 
 export function nowIso(): string {

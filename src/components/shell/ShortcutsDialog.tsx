@@ -12,7 +12,6 @@ interface ShortcutRow {
 
 const GLOBAL_SHORTCUTS: ShortcutRow[] = [
   { keys: ["⌘", "K"], description: "命令面板：搜索、跳转、新建" },
-  { keys: ["⌘", "⇧", "A"], description: "快速捕捉：闪念先进收件箱" },
   { keys: ["⌘", "⇧", "?"], description: "快捷键帮助（本浮层）" },
   { keys: ["⌘", "B"], description: "折叠 / 展开侧栏" },
 ];

@@ -36,8 +36,8 @@ CREATE TABLE IF NOT EXISTS schema_meta (
 
 CREATE TABLE IF NOT EXISTS pages (
   id TEXT PRIMARY KEY,
-  path TEXT NOT NULL UNIQUE,          -- content 相对路径，如 wiki/项目管理.md
-  type TEXT NOT NULL DEFAULT 'wiki',
+  path TEXT NOT NULL UNIQUE,          -- content 相对路径，如 notes/双链的复利.md
+  type TEXT NOT NULL DEFAULT 'note',
   title TEXT NOT NULL,
   aliases TEXT NOT NULL DEFAULT '',   -- 逗号分隔
   tags TEXT NOT NULL DEFAULT '',      -- 逗号分隔
@@ -65,23 +65,6 @@ CREATE TABLE IF NOT EXISTS tasks (
   completed_at TEXT
 );
 
-CREATE TABLE IF NOT EXISTS habits (
-  id TEXT PRIMARY KEY,
-  name TEXT NOT NULL,
-  color INTEGER NOT NULL DEFAULT 0,
-  cadence TEXT NOT NULL DEFAULT 'daily',
-  target_per_week INTEGER NOT NULL DEFAULT 7,
-  created_at TEXT NOT NULL,
-  archived_at TEXT
-);
-
-CREATE TABLE IF NOT EXISTS habit_logs (
-  habit_id TEXT NOT NULL,
-  date TEXT NOT NULL,
-  count INTEGER NOT NULL DEFAULT 1,
-  PRIMARY KEY (habit_id, date)
-);
-
 CREATE TABLE IF NOT EXISTS bookmarks (
   id TEXT PRIMARY KEY,
   url TEXT NOT NULL,
@@ -98,7 +81,6 @@ CREATE INDEX IF NOT EXISTS idx_pages_title ON pages(title);
 CREATE INDEX IF NOT EXISTS idx_page_links_source ON page_links(source_id);
 CREATE INDEX IF NOT EXISTS idx_page_links_target ON page_links(target_title);
 CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status);
-CREATE INDEX IF NOT EXISTS idx_habit_logs_habit ON habit_logs(habit_id);
 `;
 
 function migrate(db: Database.Database): void {
@@ -173,6 +155,13 @@ function migrate(db: Database.Database): void {
     db.exec("ALTER TABLE bookmarks ADD COLUMN favicon TEXT");
     db.exec("ALTER TABLE bookmarks ADD COLUMN highlights TEXT NOT NULL DEFAULT '[]'");
     db.prepare("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('version', '5')").run();
+  }
+  if (current < 6) {
+    // v6：移除习惯模块（habits/habit_logs 表连同索引一起删）。
+    db.exec("DROP INDEX IF EXISTS idx_habit_logs_habit");
+    db.exec("DROP TABLE IF EXISTS habit_logs");
+    db.exec("DROP TABLE IF EXISTS habits");
+    db.prepare("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('version', '6')").run();
   }
 }
 

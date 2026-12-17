@@ -48,16 +48,16 @@ describe("searchAll（集成 · data/app.db 实际数据）", () => {
     expect(searchAll("   ")).toEqual([]);
   });
 
-  it("中文 2 字查询走 LIKE 也能命中已有内容（咖啡页存在）", () => {
+  it("中文 2 字查询走 LIKE 也能命中已有内容（手冲咖啡参数实验笔记存在）", () => {
     const hits = searchAll("咖啡");
     expect(hits.length).toBeGreaterThanOrEqual(1);
-    expect(hits.some((h) => h.type === "wiki" && h.title === "咖啡")).toBe(true);
+    expect(hits.some((h) => h.type === "note" && h.title === "手冲咖啡参数实验")).toBe(true);
   });
 
-  it("≥3 字查询走 FTS 命中正文内容（「项目管理」出现在多页正文/标题）", () => {
-    const hits = searchAll("项目管理");
-    expect(hits.length).toBeGreaterThanOrEqual(2);
-    expect(hits.some((h) => h.title === "项目管理")).toBe(true);
+  it("≥3 字查询走 FTS 命中正文内容（「手冲咖啡」出现在笔记标题/正文）", () => {
+    const hits = searchAll("手冲咖啡");
+    expect(hits.length).toBeGreaterThanOrEqual(1);
+    expect(hits.some((h) => h.title === "手冲咖啡参数实验")).toBe(true);
   });
 
   it("命中带路径与类型", () => {
@@ -71,10 +71,11 @@ describe("searchAll（集成 · data/app.db 实际数据）", () => {
         expect(h.path?.endsWith(".md")).toBe(true);
       }
     }
-    // 收藏命中（M4+）：正文/标签含「咖啡」的收藏应出现
+    // 收藏命中：正文/标签含「咖啡」的收藏应出现
     expect(hits.some((h) => h.type === "bookmark")).toBe(true);
   });
 
   it("不存在的词无命中", () => {
     expect(searchAll("不存在的搜索词xyzzy")).toEqual([]);
-  });});
+  });
+});

@@ -24,7 +24,7 @@ export function Sidebar({
     >
       {/* 品牌区 */}
       <Link
-        href="/wiki"
+        href="/journal"
         className="flex h-14 items-center gap-2.5 px-4"
         title={collapsed ? "Isle 屿" : undefined}
       >

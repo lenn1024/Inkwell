@@ -7,13 +7,10 @@ import { getDb } from "./db";
 export interface DataStats {
   dataDir: string;
   counts: {
-    wiki: number;
     note: number;
     journal: number;
-    inbox: number;
     tasksOpen: number;
     tasksDone: number;
-    habits: number;
     bookmarks: number;
   };
   bytes: { db: number; content: number; uploads: number; total: number };
@@ -82,13 +79,10 @@ export function getDataStats(): DataStats {
   return {
     dataDir: DATA_DIR,
     counts: {
-      wiki: byType["wiki"] ?? 0,
       note: byType["note"] ?? 0,
       journal: byType["journal"] ?? 0,
-      inbox: byType["inbox"] ?? 0,
       tasksOpen,
       tasksDone,
-      habits: (db.prepare("SELECT COUNT(*) AS n FROM habits").get() as { n: number }).n,
       bookmarks: (db.prepare("SELECT COUNT(*) AS n FROM bookmarks").get() as { n: number }).n,
     },
     bytes: {

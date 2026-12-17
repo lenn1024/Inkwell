@@ -8,15 +8,14 @@ import { Placeholder } from "@tiptap/extensions";
 import TaskList from "@tiptap/extension-task-list";
 import TaskItem from "@tiptap/extension-task-item";
 import { Markdown } from "tiptap-markdown";
-import { SlidersHorizontal } from "lucide-react";
 import { WikiLink } from "@/lib/markdown/Wikilink";
-import { updatePage, createGhostPage } from "@/lib/actions/pages";
+import { updatePage } from "@/lib/actions/pages";
+import { createNote } from "@/lib/actions/notes";
 import { resetSaveIndicator, setSaveIndicator } from "@/lib/save-indicator";
 import { useGlobalHotkeys } from "@/lib/hotkeys";
 import { contentHref } from "@/lib/routes";
-import type { PageRef, WikiPageData } from "./types";
+import type { PageRef, PageData } from "./types";
 import { WikilinkSuggest } from "./WikilinkSuggest";
-import { PageProperties } from "./PageProperties";
 
 const AUTOSAVE_DELAY = 800;
 
@@ -27,7 +26,7 @@ function getMarkdown(editor: Editor): string | null {
 }
 
 export interface PageEditorProps {
-  page: WikiPageData;
+  page: PageData;
   pages: PageRef[];
   /** 页面标题不在正文里时（日记/笔记）由外部传入，渲染在编辑区上方 */
   docTitle?: string;
@@ -37,7 +36,6 @@ export function PageEditor({ page, pages, docTitle }: PageEditorProps) {
   const router = useRouter();
   const initialRef = React.useRef(page.body);
   const [suggest, setSuggest] = React.useState<{ from: number; query: string } | null>(null);
-  const [propsOpen, setPropsOpen] = React.useState(false);
   const [wordCount, setWordCount] = React.useState(page.wordCount);
 
   // 离开页面时清掉顶栏保存指示
@@ -57,7 +55,7 @@ export function PageEditor({ page, pages, docTitle }: PageEditorProps) {
     editorProps: {
       attributes: { class: "tiptap-prose focus:outline-none" },
       handleClick: (view, pos, event) => {
-        // wikilink 点击：已解析 → 跳转；未解析 → 幽灵页创建
+        // wikilink 点击：已解析 → 跳转；未解析 → 以该标题新建笔记
         const target = (event.target as HTMLElement | null)?.closest?.("[data-wikilink]");
         if (!target) return false;
         const wikilink = target.getAttribute("data-wikilink") ?? "";
@@ -67,7 +65,7 @@ export function PageEditor({ page, pages, docTitle }: PageEditorProps) {
         if (existing) {
           router.push(contentHref(existing.path));
         } else {
-          void createGhostPage({ title: wikilink }).then((res) => {
+          void createNote({ title: wikilink }).then((res) => {
             if (res.ok && res.data) router.push(contentHref(res.data.path));
           });
         }
@@ -198,15 +196,6 @@ export function PageEditor({ page, pages, docTitle }: PageEditorProps) {
   return (
     <div className="mx-auto w-full max-w-[42rem] pb-8">
       <div className="paper-sheet relative rounded-paper border border-paper-hairline-strong bg-paper-bg px-8 py-12 shadow-paper md:px-16 md:py-14">
-        <button
-          type="button"
-          onClick={() => setPropsOpen(true)}
-          title="页面属性"
-          aria-label="页面属性"
-          className="absolute right-3 top-3 z-10 rounded-btn p-1.5 text-paper-ink-subtle transition-colors hover:bg-paper-tint hover:text-paper-ink-muted"
-        >
-          <SlidersHorizontal size={14} strokeWidth={1.5} />
-        </button>
         {docTitle && <h1 className="paper-doc-title">{docTitle}</h1>}
         <EditorContent editor={editor} />
         {editor && suggest && (
@@ -220,7 +209,6 @@ export function PageEditor({ page, pages, docTitle }: PageEditorProps) {
           />
         )}
       </div>
-      {propsOpen && <PageProperties page={page} onDone={() => setPropsOpen(false)} />}
       <footer className="mt-4 flex items-center gap-3 text-xs text-ink-tertiary">
         <span>{page.updatedAt}</span>
         <span aria-hidden>·</span>

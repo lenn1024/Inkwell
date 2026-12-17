@@ -4,7 +4,7 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Command } from "cmdk";
 import * as Dialog from "@radix-ui/react-dialog";
-import { CalendarDays, Search, BookOpen, NotebookPen, Inbox, ListTodo, Bookmark } from "lucide-react";
+import { CalendarDays, Search, NotebookPen, ListTodo, Bookmark } from "lucide-react";
 import { ALL_NAV_ITEMS } from "@/components/shell/nav";
 import { Kbd } from "@/components/ui/Kbd";
 import { searchContent } from "@/lib/actions/search";
@@ -24,19 +24,15 @@ export interface PaletteAction {
 const SEARCH_DEBOUNCE = 150;
 
 const HIT_ICON = {
-  wiki: BookOpen,
   note: NotebookPen,
   journal: CalendarDays,
-  inbox: Inbox,
   task: ListTodo,
   bookmark: Bookmark,
 } as const;
 
 const HIT_LABEL = {
-  wiki: "页面",
   note: "笔记",
   journal: "日记",
-  inbox: "收件箱",
   task: "任务",
   bookmark: "收藏",
 } as const;
@@ -142,7 +138,7 @@ export function CommandPalette({
                   composingRef.current = true;
                 }}
                 onCompositionEnd={onCompositionEnd}
-                placeholder="搜索页面、笔记、日记、任务、收藏…"
+                placeholder="搜索笔记、日记、任务、收藏…"
                 className="h-12 w-full bg-transparent text-[14px] text-ink outline-none placeholder:text-ink-tertiary"
               />
               {searching ? (
@@ -231,7 +227,7 @@ export function CommandPalette({
 }
 
 function groupByType(hits: SearchHit[]): { type: keyof typeof HIT_LABEL; hits: SearchHit[] }[] {
-  const order: (keyof typeof HIT_LABEL)[] = ["wiki", "note", "journal", "inbox", "task", "bookmark"];
+  const order: (keyof typeof HIT_LABEL)[] = ["note", "journal", "task", "bookmark"];
   const map = new Map<keyof typeof HIT_LABEL, SearchHit[]>();
   for (const hit of hits) {
     const arr = map.get(hit.type) ?? [];

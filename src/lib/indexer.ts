@@ -147,17 +147,10 @@ export function countIndexedPages(): number {
   return (getDb().prepare("SELECT COUNT(*) AS n FROM pages").get() as { n: number }).n;
 }
 
-/** 查询：全部 wiki 页面轻量引用（wikilink 补全候选项） */
-export function listWikiPageRefs(): { id: string; title: string; path: string }[] {
-  return getDb()
-    .prepare("SELECT id, title, path FROM pages WHERE type = 'wiki' ORDER BY title")
-    .all() as { id: string; title: string; path: string }[];
-}
-
 /** 查询：全部内容页轻量引用（日记/笔记编辑器的 wikilink 补全候选） */
 export function listAllPageRefs(): { id: string; title: string; path: string }[] {
   return getDb()
-    .prepare("SELECT id, title, path FROM pages WHERE type != 'inbox' ORDER BY title")
+    .prepare("SELECT id, title, path FROM pages WHERE type IN ('note','journal') ORDER BY title")
     .all() as { id: string; title: string; path: string }[];
 }
 
@@ -190,20 +183,6 @@ export function getJournalDates(): Set<string> {
   return out;
 }
 
-export interface InboxRow {
-  id: string;
-  path: string;
-  title: string;
-  created_at: string;
-}
-
-/** 查询：收件箱（快速捕捉暂存） */
-export function listInbox(): InboxRow[] {
-  return getDb()
-    .prepare("SELECT id, path, title, created_at FROM pages WHERE type = 'inbox' ORDER BY created_at DESC")
-    .all() as InboxRow[];
-}
-
 /** 查询：按相对路径取页面行 */
 export function getPageByPath(relPath: string): IndexedPageRow | undefined {
   return getDb().prepare("SELECT * FROM pages WHERE path = ?").get(relPath) as IndexedPageRow | undefined;
@@ -232,52 +211,4 @@ export function getBacklinks(targetId: string): { source: IndexedPageRow; target
     )
     .all(targetId) as (IndexedPageRow & { target_title: string })[];
   return rows.map((r) => ({ source: r, target_title: r.target_title }));
-}
-
-/** 页面树（文件夹层级）——从 pages 表读取，供 FileTree 组件 */
-export interface TreeNode {
-  kind: "folder" | "page";
-  name: string;
-  path: string; // 文件夹路径（无后缀）或页面 relPath
-  children: TreeNode[];
-  page?: IndexedPageRow;
-}
-
-export function getWikiTree(): TreeNode[] {
-  const rows = getDb()
-    .prepare("SELECT * FROM pages WHERE type = 'wiki' ORDER BY path")
-    .all() as IndexedPageRow[];
-  const root: TreeNode = { kind: "folder", name: "", path: "", children: [] };
-  const folderMap = new Map<string, TreeNode>();
-  folderMap.set("", root);
-
-  const ensureFolder = (dir: string): TreeNode => {
-    if (folderMap.has(dir)) return folderMap.get(dir)!;
-    const parent = ensureFolder(dir.split("/").slice(0, -1).join("/"));
-    const node: TreeNode = {
-      kind: "folder",
-      name: dir.split("/").pop()!,
-      path: dir,
-      children: [],
-    };
-    parent.children.push(node);
-    folderMap.set(dir, node);
-    return node;
-  };
-
-  for (const r of rows) {
-    const dir = r.path.includes("/") ? r.path.split("/").slice(0, -1).join("/") : "";
-    const folder = ensureFolder(dir);
-    folder.children.push({ kind: "page", name: r.title, path: r.path, children: [], page: r });
-  }
-  sortTree(root.children);
-  return root.children;
-}
-
-function sortTree(nodes: TreeNode[]): void {
-  nodes.sort((a, b) => {
-    if (a.kind !== b.kind) return a.kind === "folder" ? -1 : 1;
-    return a.name.localeCompare(b.name, "zh-Hans-CN");
-  });
-  for (const n of nodes) sortTree(n.children);
 }

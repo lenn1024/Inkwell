@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { getPageByPath, listAllPageRefs } from "@/lib/indexer";
-import { PageEditor } from "@/components/wiki/PageEditor";
+import { PageEditor } from "@/components/notes/PageEditor";
 import { isValidDateStr } from "@/lib/dates";
 import { getOrCreateJournalPage } from "@/lib/journal";
 

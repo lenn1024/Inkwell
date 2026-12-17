@@ -20,14 +20,14 @@ describe("buildZip / parseZip 往返", () => {
     const compressible = Buffer.from("岛屿 ".repeat(500), "utf8");
     const entries = [
       { path: "app.db", data: random },
-      { path: "content/wiki/首页.md", data: Buffer.from("---\ntitle: 首页\n---\n\n你好，屿。", "utf8") },
+      { path: "content/notes/首页.md", data: Buffer.from("---\ntitle: 首页\n---\n\n你好，屿。", "utf8") },
       { path: "content/notes/卡片盒.md", data: compressible },
     ];
     const zip = buildZip(entries);
     const parsed = parseZip(zip);
     expect(parsed.map((e) => e.path)).toEqual([
       "app.db",
-      "content/wiki/首页.md",
+      "content/notes/首页.md",
       "content/notes/卡片盒.md",
     ]);
     expect(parsed[0].data.equals(random)).toBe(true);

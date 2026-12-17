@@ -13,7 +13,7 @@ const NOTES_DIR = "notes";
 
 /**
  * 新建笔记：标题缺省「未命名笔记」，重名自动加序号。
- * 与 wiki 的报错策略不同——笔记是高频快速创建流，不打断用户。
+ * 快速创建流不打断用户（与任务/收藏一致的宽松策略）。
  */
 export async function createNote(input: { title?: string; tags?: string[]; body?: string }): Promise<
   ActionResult<{ id: string; path: string; title: string }>
