@@ -10,17 +10,15 @@ export default function NotesPage() {
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto bg-canvas">
-      <div className="mx-auto w-full max-w-3xl px-4 py-6">
-        <header className="mb-5 flex items-center justify-between">
-          <div>
-            <h1 className="flex items-center gap-2 text-lg font-medium text-ink">
-              <NotebookPen size={18} strokeWidth={1.5} className="text-ink-tertiary" />
-              笔记
-            </h1>
-            <p className="mt-1 text-xs text-ink-tertiary">
-              共 {notes.length} 篇 · 按更新时间排序，置顶优先
-            </p>
-          </div>
+      <div className="mx-auto w-full max-w-4xl px-6 py-8 lg:px-10">
+        <header className="mb-6">
+          <h1 className="flex items-center gap-2.5 text-xl font-semibold text-ink">
+            <NotebookPen size={22} strokeWidth={1.75} className="text-ink-tertiary" aria-hidden />
+            笔记
+          </h1>
+          <p className="mt-1.5 text-[13px] text-ink-subtle">
+            共 {notes.length} 篇{notes.length > 0 && " · 按更新时间排序，置顶优先"}
+          </p>
         </header>
 
         <NotesBrowser notes={notes} />

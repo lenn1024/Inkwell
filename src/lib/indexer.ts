@@ -161,13 +161,42 @@ export interface NoteListRow {
   tags: string;
   pinned: number;
   updated_at: string;
+  word_count: number;
+  /** 正文摘要（剥 markdown 记号，≤120 字），列表卡片用 */
+  excerpt: string;
 }
 
-/** 查询：笔记列表（置顶优先，再按更新时间倒序） */
+/** 正文 → 摘要：剥掉 markdown 记号只留可读文字，去掉与标题重复的正文首行 H1，截 120 字 */
+function makeExcerpt(body: string, title: string): string {
+  const text = body
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/~~[^~]+~~/g, " ")
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
+    .replace(/\[\[([^\]|]+)(?:\|[^\]]+)?\]\]/g, "$1")
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/^#{1,6}\s+/gm, " ")
+    .replace(/^>\s*/gm, " ")
+    .replace(/^\s*[-+*]\s+\[[ xX]\]\s*/gm, " ")
+    .replace(/^\s*[-+*]\s+/gm, " ")
+    .replace(/[#>*_~`!=|-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  // 不少文件正文以「# 标题」开头——标题已在卡片上，摘要不再重复
+  const deduped = text.startsWith(title) ? text.slice(title.length).trim() : text;
+  return deduped.length > 120 ? deduped.slice(0, 120) + "…" : deduped;
+}
+
+/** 查询：笔记列表（置顶优先，再按更新时间倒序；摘要从 FTS 正文导出） */
 export function listNotes(): NoteListRow[] {
-  return getDb()
-    .prepare("SELECT id, path, title, tags, pinned, updated_at FROM pages WHERE type = 'note' ORDER BY pinned DESC, updated_at DESC")
-    .all() as NoteListRow[];
+  const rows = getDb()
+    .prepare(
+      `SELECT p.id, p.path, p.title, p.tags, p.pinned, p.updated_at, p.word_count, f.content AS content
+       FROM pages p JOIN pages_fts f ON f.id = p.id
+       WHERE p.type = 'note'
+       ORDER BY p.pinned DESC, p.updated_at DESC`,
+    )
+    .all() as (Omit<NoteListRow, "excerpt"> & { content: string })[];
+  return rows.map(({ content, ...r }) => ({ ...r, excerpt: makeExcerpt(content, r.title) }));
 }
 
 /** 查询：有日记文件的日期集合（月历圆点），返回 YYYY-MM-DD */

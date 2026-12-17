@@ -27,17 +27,17 @@ export default async function NoteDetailPage({ params }: { params: Promise<Param
   if (!disk) notFound();
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto bg-canvas p-4">
-      <div className="mx-auto w-full max-w-[42rem] pb-6">
+    <div className="min-h-0 flex-1 overflow-y-auto bg-canvas">
+      <div className="px-4 pb-10 pt-6 sm:px-6 lg:px-8">
         <Link
           href="/notes"
-          className="mb-3 inline-flex items-center gap-1 text-xs text-ink-tertiary transition-colors hover:text-ink-muted"
+          className="mb-4 inline-flex h-8 items-center gap-1.5 rounded-btn pr-3 pl-1.5 text-[13px] font-medium text-ink-subtle transition-colors hover:bg-surface-2 hover:text-ink"
         >
-          <ChevronLeft size={13} strokeWidth={1.5} />
-          返回笔记列表
+          <ChevronLeft size={15} strokeWidth={1.75} aria-hidden />
+          全部笔记
         </Link>
         <PageEditor
-          docTitle={disk.frontmatter.title}
+          metaEditable
           page={{
             id: page.id,
             path: relPath,

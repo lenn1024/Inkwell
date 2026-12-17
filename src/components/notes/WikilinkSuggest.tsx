@@ -16,7 +16,7 @@ interface Props {
 
 const MAX_ITEMS = 8;
 const POP_W = 288; // w-72
-const POP_H_MAX = 256; // max-h-64 + 余量
+const POP_H_MAX = 288; // max-h-72 + 余量
 
 /** 纸面补全弹层：跟随光标位置，下溢时翻转到上方 */
 export function WikilinkSuggest({ editor, from, query, pages, onPick, onClose }: Props) {
@@ -105,13 +105,13 @@ export function WikilinkSuggest({ editor, from, query, pages, onPick, onClose }:
           : undefined
       }
     >
-      <ul className="max-h-64 overflow-y-auto py-1">
+      <ul className="max-h-72 overflow-y-auto py-1.5">
         {items.candidates.map((c, i) => (
           <li
             key={c.id}
             role="option"
             aria-selected={i === active}
-            className={`flex items-center gap-2 px-3 py-1.5 text-sm ${
+            className={`flex items-center gap-2.5 px-3.5 py-2 text-sm ${
               i === active ? "bg-paper-tint text-paper-ink" : "text-paper-body"
             }`}
             onMouseDown={(e) => {
@@ -120,7 +120,7 @@ export function WikilinkSuggest({ editor, from, query, pages, onPick, onClose }:
             }}
             onMouseEnter={() => setActive(i)}
           >
-            <FileText size={14} strokeWidth={1.5} className="shrink-0 text-paper-ink-subtle" />
+            <FileText size={15} strokeWidth={1.5} className="shrink-0 text-paper-ink-subtle" />
             <span className="truncate">{c.title}</span>
           </li>
         ))}
@@ -128,7 +128,7 @@ export function WikilinkSuggest({ editor, from, query, pages, onPick, onClose }:
           <li
             role="option"
             aria-selected={active === items.candidates.length}
-            className={`flex items-center gap-2 border-t border-paper-hairline px-3 py-1.5 text-sm ${
+            className={`flex items-center gap-2.5 border-t border-paper-hairline px-3.5 py-2 text-sm ${
               active === items.candidates.length
                 ? "bg-paper-tint text-paper-ink"
                 : "text-paper-body"
@@ -139,7 +139,7 @@ export function WikilinkSuggest({ editor, from, query, pages, onPick, onClose }:
             }}
             onMouseEnter={() => setActive(items.candidates.length)}
           >
-            <FilePlus2 size={14} strokeWidth={1.5} className="shrink-0 text-paper-accent" />
+            <FilePlus2 size={15} strokeWidth={1.5} className="shrink-0 text-paper-accent" />
             <span className="truncate">
               创建 <span className="font-medium">{items.create.title}</span>
             </span>

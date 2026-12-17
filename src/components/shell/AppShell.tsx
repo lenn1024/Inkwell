@@ -2,12 +2,13 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Bookmark, Keyboard, ListTodo, PanelLeft } from "lucide-react";
+import { Bookmark, Keyboard, ListTodo, NotebookPen, PanelLeft } from "lucide-react";
 import { Sidebar } from "./Sidebar";
 import { Topbar } from "./Topbar";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import { CommandPalette, type PaletteAction } from "@/components/palette/CommandPalette";
 import { useGlobalHotkeys } from "@/lib/hotkeys";
+import { createNote } from "@/lib/actions/notes";
 
 const SIDEBAR_KEY = "isle.sidebar.collapsed";
 
@@ -31,9 +32,18 @@ export function AppShell({ children, indexCount = 0 }: { children: React.ReactNo
     });
   }
 
+  // 新建笔记：⌘⌥N（⌘⇧N 被 Chrome 占用为无痕窗口）+ 命令面板入口
+  async function newNote() {
+    const res = await createNote({});
+    if (res.ok && res.data) {
+      router.push(`/notes/${encodeURIComponent(res.data.path.replace(/^notes\//, "").replace(/\.md$/, ""))}`);
+    }
+  }
+
   useGlobalHotkeys([
     { combo: "mod+k", inEditor: true, handler: () => setPaletteOpen(true) },
     { combo: "mod+b", inEditor: true, handler: toggleSidebar },
+    { combo: "mod+alt+n", inEditor: true, handler: () => void newNote() },
     // ⌘?：US 布局是 mod+shift+/（e.key "/"），多数布局直接出 "?"；两种都绑
     { combo: "mod+shift+/", inEditor: true, handler: () => setShortcutsOpen(true) },
     { combo: "mod+shift+?", inEditor: true, handler: () => setShortcutsOpen(true) },
@@ -41,6 +51,13 @@ export function AppShell({ children, indexCount = 0 }: { children: React.ReactNo
   ]);
 
   const paletteActions: PaletteAction[] = [
+    {
+      id: "new-note",
+      label: "新建笔记",
+      icon: <NotebookPen size={16} strokeWidth={1.5} />,
+      kbd: ["⌘", "⌥", "N"],
+      run: () => void newNote(),
+    },
     {
       id: "new-task",
       label: "新建任务",

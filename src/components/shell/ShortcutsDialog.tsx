@@ -12,6 +12,7 @@ interface ShortcutRow {
 
 const GLOBAL_SHORTCUTS: ShortcutRow[] = [
   { keys: ["⌘", "K"], description: "命令面板：搜索、跳转、新建" },
+  { keys: ["⌘", "⌥", "N"], description: "新建笔记并开始编辑" },
   { keys: ["⌘", "⇧", "?"], description: "快捷键帮助（本浮层）" },
   { keys: ["⌘", "B"], description: "折叠 / 展开侧栏" },
 ];
@@ -87,7 +88,7 @@ export function ShortcutsDialog({
             </ul>
 
             <p className="mt-3 border-t border-hairline pt-3 text-[11px] text-ink-tertiary">
-              Windows / Linux 上 ⌘ 对应 Ctrl。输入法组合输入期间快捷键不触发。
+              Windows / Linux 上 ⌘ 对应 Ctrl，⌥ 对应 Alt。输入法组合输入期间快捷键不触发。
             </p>
           </div>
         </Dialog.Content>

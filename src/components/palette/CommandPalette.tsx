@@ -110,6 +110,11 @@ export function CommandPalette({
 
   const hasQuery = query.trim().length > 0;
   const grouped = React.useMemo(() => groupByType(hits), [hits]);
+  // 有查询时，操作仍按子串过滤显示在顶部（内容命中之外保留命令入口）
+  const visibleActions = React.useMemo(
+    () => (hasQuery ? actions.filter((a) => a.label.toLowerCase().includes(query.trim().toLowerCase())) : actions),
+    [actions, hasQuery, query],
+  );
 
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
@@ -153,22 +158,22 @@ export function CommandPalette({
                 {hasQuery ? "没有匹配的结果" : "输入关键词开始搜索"}
               </Command.Empty>
 
-              {!hasQuery && (
-                <>
-                  <Command.Group heading="操作">
-                    {actions.map((action) => (
-                      <PaletteRow
-                        key={action.id}
-                        value={`action:${action.id}`}
-                        label={action.label}
-                        icon={action.icon}
-                        kbd={action.kbd}
-                        onSelect={() => {
-                          onOpenChange(false);
-                          action.run();
-                        }}
-                      />
-                    ))}
+              {visibleActions.length > 0 && (
+                <Command.Group heading={hasQuery ? "操作" : "操作"}>
+                  {visibleActions.map((action) => (
+                    <PaletteRow
+                      key={action.id}
+                      value={`action:${action.id}`}
+                      label={action.label}
+                      icon={action.icon}
+                      kbd={action.kbd}
+                      onSelect={() => {
+                        onOpenChange(false);
+                        action.run();
+                      }}
+                    />
+                  ))}
+                  {!hasQuery && (
                     <PaletteRow
                       value="action:journal-today"
                       label="打开今天的日记"
@@ -176,20 +181,22 @@ export function CommandPalette({
                       kbd={["日记"]}
                       onSelect={() => navigate(`/journal/${todayStr()}`)}
                     />
-                  </Command.Group>
+                  )}
+                </Command.Group>
+              )}
 
-                  <Command.Group heading="页面">
-                    {ALL_NAV_ITEMS.map((item) => (
-                      <PaletteRow
-                        key={item.id}
-                        value={`nav:${item.id}`}
-                        label={item.label}
-                        icon={<item.icon size={16} strokeWidth={1.5} />}
-                        onSelect={() => navigate(item.href)}
-                      />
-                    ))}
-                  </Command.Group>
-                </>
+              {!hasQuery && (
+                <Command.Group heading="页面">
+                  {ALL_NAV_ITEMS.map((item) => (
+                    <PaletteRow
+                      key={item.id}
+                      value={`nav:${item.id}`}
+                      label={item.label}
+                      icon={<item.icon size={16} strokeWidth={1.5} />}
+                      onSelect={() => navigate(item.href)}
+                    />
+                  ))}
+                </Command.Group>
               )}
 
               {hasQuery && (

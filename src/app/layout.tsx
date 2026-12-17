@@ -17,14 +17,18 @@ const jetbrainsMono = JetBrains_Mono({
 
 // CJK 字体不设 subsets：next/font 会抓取全部 unicode-range 分片，
 // 首次构建较慢但结果本地缓存，运行时零网络请求。
+// preload: false 消除「Preload is enabled but no subsets」构建错误
+// （Noto SC 系列 google fonts metadata 未提供 chinese subset 标签）。
 const notoSansSC = Noto_Sans_SC({
   variable: "--font-noto-sans-sc",
   display: "swap",
+  preload: false,
 });
 
 const notoSerifSC = Noto_Serif_SC({
   variable: "--font-noto-serif-sc",
   display: "swap",
+  preload: false,
 });
 
 export const metadata: Metadata = {

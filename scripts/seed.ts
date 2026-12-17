@@ -18,9 +18,7 @@ const notes: { title: string; relPath: string; body: string; tags?: string[] }[]
     title: "双链的复利",
     relPath: "notes/双链的复利.md",
     tags: ["笔记"],
-    body: `# 双链的复利
-
-一条笔记孤立地放着，只是一段存档；连上另一条，它开始参与思考。
+    body: `一条笔记孤立地放着，只是一段存档；连上另一条，它开始参与思考。
 
 ## 观察
 
@@ -33,9 +31,7 @@ const notes: { title: string; relPath: string; body: string; tags?: string[] }[]
     title: "浅阅读与深阅读",
     relPath: "notes/浅阅读与深阅读.md",
     tags: ["方法"],
-    body: `# 浅阅读与深阅读
-
-信息密度不同，处理方式也应该不同。
+    body: `信息密度不同，处理方式也应该不同。
 
 ## 浅阅读
 
@@ -49,9 +45,7 @@ const notes: { title: string; relPath: string; body: string; tags?: string[] }[]
     title: "手冲咖啡参数实验",
     relPath: "notes/手冲咖啡参数实验.md",
     tags: ["生活", "咖啡"],
-    body: `# 手冲咖啡参数实验
-
-记录几组参数，方便对比。
+    body: `记录几组参数，方便对比。
 
 ## 埃塞水洗
 
