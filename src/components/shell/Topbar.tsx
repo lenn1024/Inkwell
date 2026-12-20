@@ -40,7 +40,7 @@ export function Topbar({ onOpenPalette }: { onOpenPalette: () => void }) {
       {/* 保存状态点（编辑器 autosave 驱动） */}
       {save !== "idle" && (
         <span
-          className="flex items-center gap-1.5 text-[11px] tabular-nums"
+          className="flex items-center gap-1.5 text-[12px] tabular-nums"
           aria-live="polite"
         >
           <span
@@ -67,9 +67,9 @@ export function Topbar({ onOpenPalette }: { onOpenPalette: () => void }) {
       <button
         type="button"
         onClick={onOpenPalette}
-        className="flex h-7 items-center gap-2 rounded-btn border border-hairline bg-surface-2 px-2.5 text-[12px] text-ink-tertiary transition-colors duration-150 hover:border-hairline-strong hover:text-ink-subtle"
+        className="flex h-8 items-center gap-2 rounded-btn border border-hairline bg-surface-2 px-3 text-[13px] text-ink-subtle transition-colors duration-150 hover:border-hairline-strong hover:text-ink"
       >
-        <Search size={13} strokeWidth={1.5} />
+        <Search size={14} strokeWidth={1.5} />
         <span>搜索…</span>
         <span className="flex items-center gap-0.5">
           <Kbd>⌘</Kbd>

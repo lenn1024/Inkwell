@@ -147,22 +147,22 @@ export function TaskBoard({ tasks, view, pageRefs }: TaskBoardProps) {
 
   return (
     <div>
-      {/* 视图切换 */}
+      {/* 视图切换（结构切换用中性选中态，accent 只留给内容筛选） */}
       <div className="mb-4 flex items-center gap-1 border-b border-hairline pb-3">
         {VIEWS.map((v) => (
           <Link
             key={v.key}
             href={v.key === "today" ? "/tasks" : `/tasks?view=${v.key}`}
-            className={`rounded-btn px-3 py-1.5 text-[13px] transition-colors ${
+            className={`flex h-9 items-center rounded-btn px-3.5 text-sm transition-colors ${
               view === v.key
-                ? "bg-surface-3 text-ink"
-                : "text-ink-subtle hover:bg-surface-2 hover:text-ink-muted"
+                ? "bg-surface-4 font-medium text-ink"
+                : "text-ink-subtle hover:bg-surface-2 hover:text-ink"
             }`}
           >
             {v.label}
           </Link>
         ))}
-        <span className="ml-auto font-mono text-[11px] text-ink-tertiary">{tasks.length} 项</span>
+        <span className="ml-auto font-mono text-xs tabular-nums text-ink-subtle">{tasks.length} 项</span>
       </div>
 
       {/* 快速添加 */}
@@ -175,7 +175,7 @@ export function TaskBoard({ tasks, view, pageRefs }: TaskBoardProps) {
             if (e.key === "Enter" && !e.nativeEvent.isComposing) void onQuickAdd();
           }}
           placeholder="添加任务，回车保存…（支持「明天 周五 3月1日」）"
-          className="h-11 min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-ink-tertiary"
+          className="h-11 min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-ink-tertiary"
         />
         {preview?.dueDate && (
           <span className="flex items-center gap-1 font-mono text-xs text-accent">
@@ -187,7 +187,7 @@ export function TaskBoard({ tasks, view, pageRefs }: TaskBoardProps) {
           type="button"
           onClick={() => void onQuickAdd()}
           disabled={adding || !input.trim()}
-          className="rounded-btn bg-accent px-3 py-1 text-[13px] font-medium text-white transition-colors hover:bg-accent-hover disabled:opacity-30"
+          className="h-9 rounded-btn bg-accent px-3.5 text-[13px] font-medium text-white transition-colors hover:bg-accent-hover disabled:opacity-30"
         >
           添加
         </button>
@@ -196,10 +196,10 @@ export function TaskBoard({ tasks, view, pageRefs }: TaskBoardProps) {
       {/* 任务列表 */}
       {tasks.length === 0 ? (
         <div className="mt-8 rounded-card border border-hairline bg-surface p-10 text-center">
-          <p className="text-sm text-ink-muted">
+          <p className="text-[15px] text-ink-muted">
             {view === "done" ? "还没有完成的任务" : view === "today" ? "今天没有到期任务" : "没有任务"}
           </p>
-          <p className="mt-1 text-xs text-ink-tertiary">在上方输入框快速添加</p>
+          <p className="mt-1 text-[13px] text-ink-subtle">在上方输入框快速添加</p>
         </div>
       ) : (
         <ul className="mt-2 border-t border-hairline">
@@ -272,19 +272,19 @@ function TaskRowItem(props: {
         dragging ? "opacity-40" : over ? "bg-surface-2" : "hover:bg-surface-2/60"
       }`}
     >
-      <div className="flex h-11 items-center gap-2.5 px-1">
+      <div className="flex h-12 items-center gap-2.5 px-1">
         {draggable && (
           <button
             type="button"
             aria-label="拖拽排序"
-            className="cursor-grab text-ink-tertiary opacity-0 transition-opacity group-hover:opacity-100"
+            className="flex size-8 cursor-grab items-center justify-center rounded-btn text-ink-tertiary opacity-0 transition-opacity group-hover:opacity-100"
             tabIndex={-1}
           >
-            <GripVertical size={14} strokeWidth={1.5} />
+            <GripVertical size={15} strokeWidth={1.5} />
           </button>
         )}
 
-        {/* 16px 复选框：hairline-strong 边框，选中 accent 填充 */}
+        {/* 18px 复选框：hairline-strong 边框，选中 accent 填充 */}
         <button
           type="button"
           role="checkbox"
@@ -292,14 +292,14 @@ function TaskRowItem(props: {
           aria-label={done ? "标记为未完成" : "完成任务"}
           onClick={props.onToggle}
           disabled={busy}
-          className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border transition-colors disabled:opacity-40 ${
+          className={`flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[5px] border transition-colors disabled:opacity-40 ${
             done
               ? "border-accent bg-accent text-white"
               : "border-hairline-strong bg-transparent hover:border-accent"
           }`}
         >
           {done && (
-            <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden>
+            <svg width="11" height="11" viewBox="0 0 10 10" fill="none" aria-hidden>
               <path d="M2 5.2 4 7.2 8 3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           )}
@@ -309,14 +309,14 @@ function TaskRowItem(props: {
         <button
           type="button"
           onClick={props.onExpand}
-          className={`min-w-0 flex-1 truncate text-left text-sm transition-colors ${
+          className={`min-w-0 flex-1 truncate text-left text-[15px] transition-colors ${
             done ? "text-ink-subtle line-through" : "text-ink"
-          } ${task.notes ? "italic-none" : ""}`}
+          }`}
         >
           {task.title}
           {linkedPage && (
-            <span className="ml-2 inline-flex translate-y-[1px] items-center gap-0.5 text-[11px] text-ink-tertiary">
-              <Link2 size={11} strokeWidth={1.5} className="text-accent" />
+            <span className="ml-2 inline-flex translate-y-[1px] items-center gap-0.5 text-xs text-ink-tertiary">
+              <Link2 size={12} strokeWidth={1.5} className="text-accent" />
               {linkedPage.title}
             </span>
           )}
@@ -325,20 +325,20 @@ function TaskRowItem(props: {
         {/* 右侧 meta */}
         <div className="flex shrink-0 items-center gap-2.5">
           {task.area && (
-            <span className="rounded-chip bg-surface-2 px-2 py-0.5 text-[11px] text-ink-subtle">{task.area}</span>
+            <span className="rounded-chip bg-surface-2 px-2 py-0.5 text-xs text-ink-subtle">{task.area}</span>
           )}
           <button
             type="button"
             onClick={props.onCyclePriority}
             title={`优先级：${PRIORITY_LABEL[task.priority]}（点击切换）`}
             aria-label={`优先级 ${PRIORITY_LABEL[task.priority]}`}
-            className="flex h-6 w-6 items-center justify-center rounded-btn hover:bg-surface-3"
+            className="flex h-8 w-8 items-center justify-center rounded-btn transition-colors hover:bg-surface-3"
           >
-            <span className={`h-1.5 w-1.5 rounded-full ${PRIORITY_COLOR[task.priority]}`} />
+            <span className={`h-2 w-2 rounded-full ${PRIORITY_COLOR[task.priority]}`} />
           </button>
           {task.due_date && (
             <span
-              className={`font-mono text-xs ${
+              className={`font-mono text-[13px] tabular-nums ${
                 done ? "text-ink-tertiary" : overdue ? "text-error" : isToday ? "font-bold text-ink" : "text-ink-subtle"
               }`}
             >
@@ -350,19 +350,19 @@ function TaskRowItem(props: {
               href={contentHref(linkedPage.path)}
               title={`打开关联页面：${linkedPage.title}`}
               aria-label={`打开关联页面：${linkedPage.title}`}
-              className="text-ink-tertiary transition-colors hover:text-accent"
+              className="flex size-8 items-center justify-center rounded-btn text-ink-tertiary transition-colors hover:text-accent"
             >
-              <Link2 size={13} strokeWidth={1.5} />
+              <Link2 size={15} strokeWidth={1.5} />
             </Link>
           )}
           <button
             type="button"
             onClick={props.onExpand}
             aria-label={expanded ? "收起详情" : "展开详情"}
-            className="text-ink-tertiary transition-colors hover:text-ink-muted"
+            className="flex size-8 items-center justify-center rounded-btn text-ink-tertiary transition-colors hover:bg-surface-3 hover:text-ink-muted"
           >
             <ChevronDown
-              size={13}
+              size={15}
               strokeWidth={1.5}
               className={`transition-transform ${expanded ? "rotate-180" : ""}`}
             />
@@ -373,7 +373,7 @@ function TaskRowItem(props: {
       {/* 展开详情：备注 / 日期 / 关联页面 / 删除 */}
       {expanded && (
         <div className="border-b border-hairline bg-surface/40 px-2 pb-3 pt-1 pl-9">
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[13px]">
             <label className="flex items-center gap-2 text-ink-subtle">
               到期
               <input
@@ -387,7 +387,7 @@ function TaskRowItem(props: {
                     if (draftDue !== (task.due_date ?? "")) props.onSetDue(draftDue);
                   }
                 }}
-                className="rounded-btn border border-hairline-strong bg-surface px-2 py-1 font-mono text-xs text-ink outline-none focus:border-accent"
+                className="h-8 rounded-btn border border-hairline-strong bg-surface px-2.5 font-mono text-[13px] text-ink outline-none focus:border-accent"
               />
             </label>
             <label className="flex items-center gap-2 text-ink-subtle">
@@ -395,7 +395,7 @@ function TaskRowItem(props: {
               <select
                 value={task.page_id ?? ""}
                 onChange={(e) => props.onSetPage(e.target.value)}
-                className="max-w-56 rounded-btn border border-hairline-strong bg-surface px-2 py-1 text-xs text-ink outline-none focus:border-accent"
+                className="h-8 max-w-56 rounded-btn border border-hairline-strong bg-surface px-2 text-[13px] text-ink outline-none focus:border-accent"
               >
                 <option value="">无</option>
                 {pageRefs.map((p) => (
@@ -409,16 +409,16 @@ function TaskRowItem(props: {
               type="button"
               onClick={props.onDelete}
               disabled={busy}
-              className="ml-auto flex items-center gap-1 rounded-btn px-2 py-1 text-xs text-ink-tertiary transition-colors hover:bg-error/10 hover:text-error disabled:opacity-40"
+              className="ml-auto flex h-8 items-center gap-1.5 rounded-btn px-2.5 text-[13px] text-ink-subtle transition-colors hover:bg-error/10 hover:text-error disabled:opacity-40"
             >
-              <Trash2 size={12} strokeWidth={1.5} />
+              <Trash2 size={13} strokeWidth={1.5} />
               删除任务
             </button>
           </div>
           {task.notes && (
-            <p className="mt-2 whitespace-pre-wrap text-xs leading-relaxed text-ink-subtle">{task.notes}</p>
+            <p className="mt-2 whitespace-pre-wrap text-[13px] leading-relaxed text-ink-subtle">{task.notes}</p>
           )}
-          <p className="mt-2 font-mono text-[11px] text-ink-tertiary">
+          <p className="mt-2 font-mono text-xs text-ink-tertiary">
             创建 {task.created_at.slice(0, 16).replace("T", " ")}
             {task.completed_at && ` · 完成 ${task.completed_at.slice(0, 16).replace("T", " ")}`}
           </p>

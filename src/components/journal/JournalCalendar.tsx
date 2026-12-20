@@ -22,10 +22,10 @@ export interface JournalCalendarProps {
 
 /**
  * 月历：深色面板、周一开头、6 行固定网格。
- * - 有记录的日期右下角 accent 圆点
- * - 今天 accent 描边
+ * - 有记录的日期：格底 surface-2 + 数字加粗 + 数字下方 accent 圆点
+ * - 今天：accent 填充圆 + 格底 accent 淡色
  * - 点日期 → /journal/<date>（不存在则自动按模板创建）
- * - 上/下月翻页（?month=YYYY-MM，URL 即状态）
+ * - 上/下月翻页（?month=YYYY-MM，URL 即状态）+ 回到今天
  */
 export function JournalCalendar({ journalDates }: JournalCalendarProps) {
   const router = useRouter();
@@ -57,28 +57,43 @@ export function JournalCalendar({ journalDates }: JournalCalendarProps) {
   const weeks = buildMonthMatrix(year, month0, today);
   const p = prevMonth(year, month0);
   const n = nextMonth(year, month0);
+  const t = new Date();
+  const notCurrentMonth = year !== t.getFullYear() || month0 !== t.getMonth();
 
   return (
     <div className="mx-auto w-full max-w-3xl">
-      {/* 月标题 + 翻页 */}
-      <div className="mb-4 flex items-center justify-between">
-        <button
-          type="button"
-          onClick={() => goToMonth(p.year, p.month0)}
-          aria-label="上一个月"
-          className="rounded-btn p-1.5 text-ink-tertiary transition-colors hover:bg-surface-3 hover:text-ink-muted"
-        >
-          <ChevronLeft size={16} strokeWidth={1.5} />
-        </button>
-        <h1 className="text-lg font-medium text-ink">{monthLabel(year, month0)}</h1>
-        <button
-          type="button"
-          onClick={() => goToMonth(n.year, n.month0)}
-          aria-label="下一个月"
-          className="rounded-btn p-1.5 text-ink-tertiary transition-colors hover:bg-surface-3 hover:text-ink-muted"
-        >
-          <ChevronRight size={16} strokeWidth={1.5} />
-        </button>
+      {/* 月标题居中 + 翻页 + 回到今天 */}
+      <div className="mb-5 grid grid-cols-[1fr_auto_1fr] items-center">
+        <span aria-hidden />
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => goToMonth(p.year, p.month0)}
+            aria-label="上一个月"
+            className="flex size-8 items-center justify-center rounded-btn text-ink-subtle transition-colors hover:bg-surface-3 hover:text-ink"
+          >
+            <ChevronLeft size={16} strokeWidth={1.5} />
+          </button>
+          <h1 className="px-2 text-xl font-semibold text-ink">{monthLabel(year, month0)}</h1>
+          <button
+            type="button"
+            onClick={() => goToMonth(n.year, n.month0)}
+            aria-label="下一个月"
+            className="flex size-8 items-center justify-center rounded-btn text-ink-subtle transition-colors hover:bg-surface-3 hover:text-ink"
+          >
+            <ChevronRight size={16} strokeWidth={1.5} />
+          </button>
+        </div>
+        <div className="flex justify-end">
+          {notCurrentMonth && (
+            <Link
+              href="/journal"
+              className="flex h-8 items-center rounded-btn px-3 text-[13px] text-ink-subtle transition-colors hover:bg-surface-3 hover:text-ink"
+            >
+              回到今天
+            </Link>
+          )}
+        </div>
       </div>
 
       {/* 周表头（周一开头） */}
@@ -86,7 +101,7 @@ export function JournalCalendar({ journalDates }: JournalCalendarProps) {
         {MONTH_WEEKDAYS.map((d) => (
           <div
             key={d}
-            className="py-1 text-center text-[11px] font-medium uppercase tracking-[0.4px] text-ink-subtle"
+            className="py-1 text-center text-xs font-medium uppercase tracking-[0.4px] text-ink-subtle"
           >
             周{d}
           </div>
@@ -104,27 +119,28 @@ export function JournalCalendar({ journalDates }: JournalCalendarProps) {
               href={dayHref}
               title={has ? `${cell.date} · 有日记` : cell.date}
               className={[
-                "relative flex h-20 flex-col items-center justify-center rounded-card border border-hairline text-sm transition-colors",
+                "relative flex h-[92px] flex-col items-center justify-center gap-1.5 rounded-card border text-[15px] transition-colors",
+                cell.isToday ? "border-accent/60 bg-accent/10" : "border-hairline",
+                cell.isToday ? "" : has ? "bg-surface-2" : cell.inMonth ? "bg-surface/50" : "bg-transparent",
                 cell.inMonth
                   ? "text-ink-muted hover:border-accent hover:bg-surface-2"
-                  : "text-ink-subtle/40 hover:bg-surface-2",
-                cell.isToday ? "border-accent text-ink" : "",
-                has ? "bg-surface" : "bg-surface/50",
+                  : "text-ink-tertiary/60 hover:bg-surface-2/50",
               ].join(" ")}
             >
-              <span className={cell.isToday ? "font-semibold" : ""}>{cell.day}</span>
-              {has && (
-                <span
-                  aria-hidden
-                  className="absolute bottom-1.5 right-1.5 h-[3px] w-[3px] rounded-full bg-accent"
-                />
+              {cell.isToday ? (
+                <span className="flex size-7 items-center justify-center rounded-full bg-accent text-[13px] font-semibold text-white">
+                  {cell.day}
+                </span>
+              ) : (
+                <span className={has ? "font-medium text-ink" : undefined}>{cell.day}</span>
               )}
+              {has && <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-accent" />}
             </Link>
           );
         })}
       </div>
 
-      <p className="mt-4 text-center text-xs text-ink-tertiary">
+      <p className="mt-5 text-center text-xs text-ink-subtle">
         点击任意日期开始当日记录 · 跨月翻页使用顶部箭头
       </p>
     </div>

@@ -203,7 +203,7 @@ export function NotesBrowser({ notes }: NotesBrowserProps) {
       ) : (
         <>
           {hasPinnedGroup && <GroupLabel>置顶 · {pinned.length}</GroupLabel>}
-          <ul className={hasPinnedGroup ? "mb-6 space-y-2" : "space-y-2"}>
+          <ul className={hasPinnedGroup ? "mb-6 space-y-2.5" : "space-y-2.5"}>
             {pinned.map((note) => (
               <NoteCard
                 key={note.id}
@@ -216,7 +216,7 @@ export function NotesBrowser({ notes }: NotesBrowserProps) {
             ))}
           </ul>
           {hasPinnedGroup && <GroupLabel>其余 · {rest.length}</GroupLabel>}
-          <ul className="space-y-2">
+          <ul className="space-y-2.5">
             {rest.map((note) => (
               <NoteCard
                 key={note.id}
@@ -250,21 +250,27 @@ function NoteCard({ note, busy, confirming, onTogglePin, onDelete }: NoteCardPro
 
   return (
     <li className="group relative flex items-start gap-2 rounded-card border border-hairline bg-surface py-4 pr-2 pl-5 transition-colors duration-150 hover:border-hairline-strong hover:bg-surface-2">
-      <Link href={noteHref(note.path)} className="min-w-0 flex-1 pt-0.5">
-        <span className="block truncate text-[15.5px] font-medium leading-snug text-ink">
-          {note.pinned > 0 && (
-            <Pin size={13} strokeWidth={2} className="mr-1.5 inline-block -translate-y-0.5 text-accent" aria-hidden />
+      <div className="min-w-0 flex-1 pt-0.5">
+        {/* 标题 + 摘要：整块可点进笔记 */}
+        <Link href={noteHref(note.path)} className="block min-w-0">
+          <span className="block truncate text-[15.5px] font-medium leading-snug text-ink">
+            {note.pinned > 0 && (
+              <Pin size={13} strokeWidth={2} className="mr-1.5 inline-block -translate-y-0.5 text-accent" aria-hidden />
+            )}
+            {note.title}
+          </span>
+          {note.excerpt && (
+            <p className="mt-1.5 line-clamp-2 text-[13px] leading-relaxed text-ink-subtle">{note.excerpt}</p>
           )}
-          {note.title}
-        </span>
-        {note.excerpt && (
-          <p className="mt-1.5 line-clamp-2 text-[13px] leading-relaxed text-ink-subtle">{note.excerpt}</p>
-        )}
-        <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-tertiary">
-          <span className="font-medium">{fmtWhen(note.updated_at, false)}</span>
+        </Link>
+        {/* meta 行不嵌在标题链接里（HTML 不允许 a 套 a）：时间/字数小链接 + 标签过滤链接 */}
+        <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-subtle">
+          <Link href={noteHref(note.path)} className="shrink-0 font-medium transition-colors hover:text-ink">
+            {fmtWhen(note.updated_at, false)}
+          </Link>
           {note.word_count > 0 && (
             <>
-              <span aria-hidden>·</span>
+              <span aria-hidden className="text-ink-tertiary">·</span>
               <span>{note.word_count} 字</span>
             </>
           )}
@@ -272,13 +278,13 @@ function NoteCard({ note, busy, confirming, onTogglePin, onDelete }: NoteCardPro
             <Link
               key={t}
               href={`/notes?tag=${encodeURIComponent(t)}`}
-              className="rounded-chip px-1.5 py-0.5 transition-colors hover:bg-surface-3 hover:text-ink-subtle"
+              className="rounded-chip px-1.5 py-0.5 text-ink-subtle transition-colors hover:bg-surface-3 hover:text-ink"
             >
               #{t}
             </Link>
           ))}
         </p>
-      </Link>
+      </div>
 
       <div
         className={`flex shrink-0 items-center gap-1 pt-0.5 transition-opacity duration-150 ${
@@ -361,7 +367,7 @@ function TagChip({ label, count, active, href }: { label: string; count: number;
 
 function GroupLabel({ children }: { children: React.ReactNode }) {
   return (
-    <p className="mt-2 mb-2 text-[11px] font-medium tracking-wide text-ink-tertiary first:mt-0">{children}</p>
+    <p className="mt-3 mb-2 text-xs font-medium tracking-wide text-ink-subtle first:mt-0">{children}</p>
   );
 }
 

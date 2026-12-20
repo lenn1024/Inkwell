@@ -45,7 +45,7 @@ export function Sidebar({
         {NAV_SECTIONS.map((section) => (
           <div key={section.title}>
             {!collapsed && (
-              <p className="px-2 pt-1 pb-1.5 text-[11px] font-medium tracking-wide text-ink-tertiary">
+              <p className="px-2 pt-1 pb-1.5 text-xs font-medium tracking-wide text-ink-subtle">
                 {section.title}
               </p>
             )}
@@ -78,7 +78,7 @@ export function Sidebar({
           </button>
         </div>
         {!collapsed && (
-          <p className="mt-2 flex items-center gap-1.5 px-2 text-[11px] text-ink-tertiary">
+          <p className="mt-2 flex items-center gap-1.5 px-2 text-xs text-ink-subtle">
             <span
               aria-hidden
               className={
@@ -107,17 +107,17 @@ function SidebarLink({ item, collapsed }: { item: NavItem; collapsed: boolean })
         title={collapsed ? item.label : undefined}
         aria-current={active ? "page" : undefined}
         className={cn(
-          "group flex h-8 items-center gap-2.5 rounded-btn px-2 text-[13px] text-ink-subtle transition-colors duration-150",
+          "group flex h-9 items-center gap-3 rounded-btn px-2.5 text-sm text-ink-subtle transition-colors duration-150",
           collapsed && "justify-center px-0",
           active
-            ? "bg-surface-4 text-ink"
+            ? "bg-surface-4 font-medium text-ink"
             : "hover:bg-surface-2 hover:text-ink-muted",
         )}
       >
         <Icon
           size={16}
           strokeWidth={1.5}
-          className={cn("shrink-0", active ? "text-ink" : "text-ink-tertiary group-hover:text-ink-subtle")}
+          className={cn("shrink-0", active ? "text-accent" : "text-ink-tertiary group-hover:text-ink-subtle")}
         />
         {!collapsed && <span className="truncate">{item.label}</span>}
       </Link>

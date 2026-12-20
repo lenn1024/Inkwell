@@ -369,7 +369,7 @@ export function PageEditor({ page, pages, docTitle, metaEditable = false }: Page
           />
         )}
       </div>
-      <footer className="mt-4 flex items-center gap-3 text-[13px] text-ink-tertiary">
+      <footer className="mt-4 flex items-center gap-3 text-[13px] text-ink-subtle">
         <span>{fmtWhen(page.updatedAt)}</span>
         <span aria-hidden>·</span>
         <span>{wordCount} 字</span>

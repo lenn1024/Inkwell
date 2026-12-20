@@ -113,7 +113,7 @@ export function ReadingNotesEditor({
   }
 
   return (
-    <div className="mx-auto w-full max-w-[42rem] pb-8">
+    <div className="w-full pb-8">
       <div className="paper-sheet relative rounded-paper border border-paper-hairline-strong bg-paper-bg px-8 py-12 shadow-paper md:px-16 md:py-14">
         {/* 标题（可改） + 来源外链 */}
         {editingTitle ? (
@@ -144,14 +144,14 @@ export function ReadingNotesEditor({
         )}
         <EditorContent editor={editor} />
       </div>
-      <footer className="mt-4 flex items-center gap-3 text-xs text-ink-tertiary">
+      <footer className="mt-4 flex items-center gap-3 text-xs text-ink-subtle">
         <span>{bookmark.created_at.split(" ")[0]} 收藏</span>
         <span aria-hidden>·</span>
         <a
           href={bookmark.url}
           target="_blank"
           rel="noreferrer"
-          className="truncate hover:text-ink-subtle"
+          className="truncate underline-offset-2 hover:text-ink hover:underline"
         >
           原文链接
         </a>

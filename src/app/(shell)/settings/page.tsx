@@ -10,7 +10,7 @@ export default function SettingsPage() {
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto bg-canvas">
-      <div className="mx-auto w-full max-w-3xl px-4 py-6">
+      <div className="mx-auto w-full max-w-3xl px-6 py-8 lg:px-10">
         <SettingsBoard stats={stats} />
       </div>
     </div>

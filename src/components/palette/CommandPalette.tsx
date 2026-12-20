@@ -144,7 +144,7 @@ export function CommandPalette({
                 }}
                 onCompositionEnd={onCompositionEnd}
                 placeholder="搜索笔记、日记、任务、收藏…"
-                className="h-12 w-full bg-transparent text-[14px] text-ink outline-none placeholder:text-ink-tertiary"
+                className="h-12 w-full bg-transparent text-[15px] text-ink outline-none placeholder:text-ink-tertiary"
               />
               {searching ? (
                 <span className="shrink-0 text-[11px] text-ink-tertiary">搜索中…</span>
@@ -154,7 +154,7 @@ export function CommandPalette({
             </div>
 
             <Command.List className="max-h-[min(420px,60vh)] overflow-y-auto overscroll-contain p-2">
-              <Command.Empty className="py-8 text-center text-[13px] text-ink-tertiary">
+              <Command.Empty className="py-8 text-center text-sm text-ink-subtle">
                 {hasQuery ? "没有匹配的结果" : "输入关键词开始搜索"}
               </Command.Empty>
 
@@ -219,7 +219,7 @@ export function CommandPalette({
                     </Command.Group>
                   ))}
                   {hits.length === 0 && !searching && (
-                    <p className="py-4 text-center text-[12px] text-ink-tertiary">
+                    <p className="py-4 text-center text-[13px] text-ink-subtle">
                       没有内容命中 · 尝试其他关键词
                     </p>
                   )}
@@ -261,7 +261,7 @@ function PaletteRow({
     <Command.Item
       value={value}
       onSelect={onSelect}
-      className="flex h-10 items-center gap-2.5 rounded-btn px-2 text-[13px] text-ink-muted outline-none transition-colors duration-100 data-[selected=true]:bg-surface-4 data-[selected=true]:text-ink"
+      className="flex h-11 items-center gap-2.5 rounded-btn px-2 text-sm text-ink-muted outline-none transition-colors duration-100 data-[selected=true]:bg-surface-4 data-[selected=true]:text-ink"
     >
       <span className="shrink-0 text-ink-tertiary [&>svg]:size-4">{icon}</span>
       <span className="flex-1 truncate">{label}</span>
@@ -294,10 +294,10 @@ function PaletteHitRow({ hit, onSelect }: { hit: SearchHit; onSelect: () => void
         <Icon size={16} strokeWidth={1.5} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[13px] text-ink">{hit.title}</span>
-        <span className="block truncate text-[11px] text-ink-tertiary">{crumbs.join(" / ")}</span>
+        <span className="block truncate text-sm text-ink">{hit.title}</span>
+        <span className="block truncate text-xs text-ink-subtle">{crumbs.join(" / ")}</span>
       </span>
-      <span className="shrink-0 text-[10px] uppercase tracking-[0.4px] text-ink-tertiary">
+      <span className="shrink-0 text-[11px] uppercase tracking-[0.4px] text-ink-tertiary">
         {HIT_LABEL[hit.type]}
       </span>
     </Command.Item>

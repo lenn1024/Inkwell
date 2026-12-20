@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ListTodo } from "lucide-react";
 import { TaskBoard } from "@/components/tasks/TaskBoard";
 import { listTasks, parseTaskView } from "@/lib/tasks";
 import { listAllPageRefs } from "@/lib/indexer";
@@ -17,9 +18,12 @@ export default async function TasksPage({
   const pageRefs = listAllPageRefs();
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-6 py-8">
-      <h1 className="mb-1 text-base font-medium tracking-[-0.2px] text-ink">任务</h1>
-      <p className="mb-6 text-xs text-ink-tertiary">
+    <div className="mx-auto w-full max-w-4xl px-6 py-8 lg:px-10">
+      <h1 className="mb-1 flex items-center gap-2.5 text-xl font-semibold text-ink">
+        <ListTodo size={22} strokeWidth={1.75} className="text-ink-tertiary" aria-hidden />
+        任务
+      </h1>
+      <p className="mb-6 text-[13px] text-ink-subtle">
         回车快速添加 · 空格分词后支持自然日期（明天 / 周五 / 3月1日）· 拖拽排序 · 点标题展开详情
       </p>
       <TaskBoard tasks={tasks} view={taskView} pageRefs={pageRefs} />

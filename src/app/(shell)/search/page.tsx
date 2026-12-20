@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Search } from "lucide-react";
 import { searchAll, type SearchHit } from "@/lib/search";
 
 export const metadata: Metadata = { title: "搜索" };
@@ -16,10 +17,13 @@ export default async function SearchPage({
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto bg-canvas">
-      <div className="mx-auto w-full max-w-3xl px-4 py-6">
+      <div className="mx-auto w-full max-w-3xl px-6 py-8 lg:px-10">
         <header className="mb-5">
-          <h1 className="text-lg font-medium text-ink">搜索</h1>
-          <p className="mt-1 text-xs text-ink-tertiary">
+          <h1 className="flex items-center gap-2.5 text-xl font-semibold text-ink">
+            <Search size={22} strokeWidth={1.75} className="text-ink-tertiary" aria-hidden />
+            搜索
+          </h1>
+          <p className="mt-1 text-[13px] text-ink-subtle">
             {query ? `「${query}」命中 ${hits.length} 条` : "输入关键词开始全文搜索"}
           </p>
         </header>
@@ -31,29 +35,30 @@ export default async function SearchPage({
             defaultValue={query}
             autoFocus
             placeholder="搜索笔记、日记、任务、收藏…"
-            className="h-10 w-full rounded-btn border border-hairline bg-surface px-3 text-sm text-ink outline-none transition-colors placeholder:text-ink-tertiary focus:border-accent"
+            className="h-10 w-full rounded-btn border border-hairline bg-surface px-3.5 text-[15px] text-ink outline-none transition-colors placeholder:text-ink-tertiary focus:border-accent"
           />
           <button
             type="submit"
-            className="h-10 shrink-0 rounded-btn bg-accent px-4 text-[13px] font-medium text-white transition-colors hover:bg-accent-hover"
+            className="flex h-10 shrink-0 items-center gap-1.5 rounded-btn bg-accent px-4 text-[13px] font-medium text-white transition-colors hover:bg-accent-hover"
           >
+            <Search size={15} strokeWidth={1.75} aria-hidden />
             搜索
           </button>
         </form>
 
         {query && hits.length === 0 && (
           <div className="rounded-card border border-hairline bg-surface p-10 text-center">
-            <p className="text-sm text-ink-muted">没有匹配的结果</p>
-            <p className="mt-1 text-xs text-ink-tertiary">试试更短的关键词，或检查拼写</p>
+            <p className="text-[15px] text-ink-muted">没有匹配的结果</p>
+            <p className="mt-1 text-[13px] text-ink-subtle">试试更短的关键词，或检查拼写</p>
           </div>
         )}
 
         {groups.map((g) => (
           <section key={g.type} className="mb-6">
-            <h2 className="mb-2 text-[11px] font-medium uppercase tracking-[0.4px] text-ink-subtle">
+            <h2 className="mb-2 text-xs font-medium uppercase tracking-[0.4px] text-ink-subtle">
               {TYPE_LABEL[g.type]} · {g.hits.length}
             </h2>
-            <ul className="space-y-1.5">
+            <ul className="space-y-2">
               {g.hits.map((hit) => (
                 <SearchRow key={`${hit.type}:${hit.id}`} hit={hit} />
               ))}
@@ -95,10 +100,10 @@ function SearchRow({ hit }: { hit: SearchHit }) {
     <li>
       <Link
         href={href}
-        className="block rounded-card border border-hairline bg-surface px-4 py-2.5 transition-colors hover:border-accent/50"
+        className="block rounded-card border border-hairline bg-surface px-4 py-3 transition-colors hover:border-accent/50"
       >
-        <span className="block truncate text-sm text-ink">{hit.title}</span>
-        <span className="mt-0.5 block truncate text-[11px] text-ink-tertiary">{crumbs.join(" / ")}</span>
+        <span className="block truncate text-[15px] text-ink">{hit.title}</span>
+        <span className="mt-0.5 block truncate text-xs text-ink-subtle">{crumbs.join(" / ")}</span>
       </Link>
     </li>
   );

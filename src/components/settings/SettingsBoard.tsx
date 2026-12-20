@@ -79,34 +79,34 @@ export function SettingsBoard({ stats }: { stats: DataStats }) {
   return (
     <div className="flex flex-col gap-4">
       <header>
-        <h1 className="flex items-center gap-2 text-lg font-medium text-ink">
-          <Database size={18} strokeWidth={1.5} className="text-ink-tertiary" />
+        <h1 className="flex items-center gap-2.5 text-xl font-semibold text-ink">
+          <Database size={22} strokeWidth={1.75} className="text-ink-tertiary" />
           设置
         </h1>
-        <p className="mt-1 text-xs text-ink-tertiary">数据目录、索引与备份</p>
+        <p className="mt-1 text-[13px] text-ink-subtle">数据目录、索引与备份</p>
       </header>
 
       {/* 数据概况 */}
       <section className="rounded-card border border-hairline bg-surface p-5">
-        <h2 className="flex items-center gap-2 text-[14px] font-medium text-ink">
-          <FolderOpen size={15} strokeWidth={1.5} className="text-ink-tertiary" />
+        <h2 className="flex items-center gap-2 text-[15px] font-medium text-ink">
+          <FolderOpen size={16} strokeWidth={1.5} className="text-ink-tertiary" />
           数据目录
         </h2>
-        <p className="mt-2 text-xs leading-5 text-ink-subtle">
+        <p className="mt-2 text-[13px] leading-relaxed text-ink-subtle">
           本地优先：全部数据都在这一个目录里，<span className="text-ink">复制它就完成了全量备份</span>。
         </p>
-        <code className="mt-2 block w-fit rounded-chip border border-hairline bg-surface-2 px-2.5 py-1 font-mono text-[12px] text-ink-subtle">
+        <code className="mt-2 block w-fit rounded-chip border border-hairline bg-surface-2 px-2.5 py-1 font-mono text-[13px] text-ink-subtle">
           {stats.dataDir}
         </code>
         <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-4">
           {COUNT_ITEMS.map((item) => (
             <div key={item.key} className="flex items-baseline justify-between gap-2 border-b border-hairline pb-1.5">
-              <dt className="text-xs text-ink-tertiary">{item.label}</dt>
-              <dd className="font-mono text-[12px] tabular-nums text-ink-subtle">{stats.counts[item.key]}</dd>
+              <dt className="text-xs text-ink-subtle">{item.label}</dt>
+              <dd className="font-mono text-[13px] tabular-nums text-ink">{stats.counts[item.key]}</dd>
             </div>
           ))}
         </dl>
-        <p className="mt-4 text-xs text-ink-tertiary">
+        <p className="mt-4 text-xs text-ink-subtle">
           数据库 {formatBytes(stats.bytes.db)} · Markdown {stats.mdFiles} 个文件 {formatBytes(stats.bytes.content)} ·
           附件 {formatBytes(stats.bytes.uploads)} · 合计 {formatBytes(stats.bytes.total)}
         </p>
@@ -114,8 +114,8 @@ export function SettingsBoard({ stats }: { stats: DataStats }) {
 
       {/* 索引 */}
       <section className="rounded-card border border-hairline bg-surface p-5">
-        <h2 className="text-[14px] font-medium text-ink">索引</h2>
-        <p className="mt-2 text-xs leading-5 text-ink-subtle">
+        <h2 className="text-[15px] font-medium text-ink">索引</h2>
+        <p className="mt-2 text-[13px] leading-relaxed text-ink-subtle">
           SQLite 索引（标题、双链、全文搜索）由 Markdown 文件派生。文件被外部工具修改后，在这里重建即可。
         </p>
         <button
@@ -123,7 +123,7 @@ export function SettingsBoard({ stats }: { stats: DataStats }) {
           onClick={handleRebuild}
           disabled={rebuilding}
           className={cn(
-            "mt-3 flex h-8 items-center gap-2 rounded-btn border border-hairline bg-surface-2 px-3 text-[13px] text-ink-subtle",
+            "mt-3 flex h-9 items-center gap-2 rounded-btn border border-hairline bg-surface-2 px-3.5 text-[13px] text-ink-subtle",
             "transition-colors duration-150 hover:border-hairline-strong hover:text-ink",
             "disabled:cursor-not-allowed disabled:opacity-60",
           )}
@@ -135,15 +135,15 @@ export function SettingsBoard({ stats }: { stats: DataStats }) {
 
       {/* 备份与恢复 */}
       <section className="rounded-card border border-hairline bg-surface p-5">
-        <h2 className="text-[14px] font-medium text-ink">备份与恢复</h2>
-        <p className="mt-2 text-xs leading-5 text-ink-subtle">
+        <h2 className="text-[15px] font-medium text-ink">备份与恢复</h2>
+        <p className="mt-2 text-[13px] leading-relaxed text-ink-subtle">
           备份 = 复制 <code className="font-mono">data/</code> 目录，或导出一个 zip 快照（数据库 + 全部文件）。
         </p>
         <a
           href="/api/settings/export"
           download
           className={cn(
-            "mt-3 flex h-8 w-fit items-center gap-2 rounded-btn border border-hairline bg-surface-2 px-3 text-[13px] text-ink-subtle",
+            "mt-3 flex h-9 w-fit items-center gap-2 rounded-btn border border-hairline bg-surface-2 px-3.5 text-[13px] text-ink-subtle",
             "transition-colors duration-150 hover:border-hairline-strong hover:text-ink",
           )}
         >
@@ -151,7 +151,7 @@ export function SettingsBoard({ stats }: { stats: DataStats }) {
           导出 zip 备份
         </a>
         <form onSubmit={handleImport} className="mt-5 border-t border-hairline pt-4">
-          <p className="text-xs leading-5 text-ink-subtle">
+          <p className="text-[13px] leading-relaxed text-ink-subtle">
             导入为合并式恢复：同名文件覆盖，数据库按主键合并，导入后自动重建索引。不会删除现有数据。
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -160,13 +160,13 @@ export function SettingsBoard({ stats }: { stats: DataStats }) {
               type="file"
               accept=".zip"
               aria-label="选择备份 zip 文件"
-              className="w-full max-w-xs text-[12px] text-ink-subtle file:mr-2 file:h-8 file:rounded-btn file:border file:border-hairline file:bg-surface-2 file:px-2 file:text-[12px] file:text-ink-subtle"
+              className="w-full max-w-xs text-[13px] text-ink-subtle file:mr-3 file:h-9 file:rounded-btn file:border file:border-hairline file:bg-surface-2 file:px-3 file:text-[13px] file:text-ink-subtle"
             />
             <button
               type="submit"
               disabled={importing}
               className={cn(
-                "flex h-8 items-center gap-2 rounded-btn border border-hairline bg-surface-2 px-3 text-[13px] text-ink-subtle",
+                "flex h-9 items-center gap-2 rounded-btn border border-hairline bg-surface-2 px-3.5 text-[13px] text-ink-subtle",
                 "transition-colors duration-150 hover:border-hairline-strong hover:text-ink",
                 "disabled:cursor-not-allowed disabled:opacity-60",
               )}

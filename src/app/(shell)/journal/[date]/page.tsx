@@ -1,4 +1,6 @@
 import { notFound } from "next/navigation";
+import Link from "next/link";
+import { ChevronLeft } from "lucide-react";
 import { getPageByPath, listAllPageRefs } from "@/lib/indexer";
 import { PageEditor } from "@/components/notes/PageEditor";
 import { isValidDateStr } from "@/lib/dates";
@@ -25,7 +27,14 @@ export default async function JournalDayPage({ params }: { params: Promise<Param
   const row = getPageByPath(relPath) ?? undefined;
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto bg-canvas p-4">
+    <div className="min-h-0 flex-1 overflow-y-auto bg-canvas px-4 pb-10 pt-6 sm:px-6 lg:px-8">
+      <Link
+        href="/journal"
+        className="mb-4 inline-flex h-8 items-center gap-1.5 rounded-btn pr-3 pl-1.5 text-[13px] font-medium text-ink-subtle transition-colors hover:bg-surface-2 hover:text-ink"
+      >
+        <ChevronLeft size={15} strokeWidth={1.75} aria-hidden />
+        返回月历
+      </Link>
       <PageEditor
         docTitle={file.frontmatter.title}
         page={{
