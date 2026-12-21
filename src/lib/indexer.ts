@@ -147,10 +147,10 @@ export function countIndexedPages(): number {
   return (getDb().prepare("SELECT COUNT(*) AS n FROM pages").get() as { n: number }).n;
 }
 
-/** 查询：全部内容页轻量引用（日记/笔记编辑器的 wikilink 补全候选） */
+/** 查询：全部内容页轻量引用（笔记编辑器的 wikilink 补全候选） */
 export function listAllPageRefs(): { id: string; title: string; path: string }[] {
   return getDb()
-    .prepare("SELECT id, title, path FROM pages WHERE type IN ('note','journal') ORDER BY title")
+    .prepare("SELECT id, title, path FROM pages WHERE type = 'note' ORDER BY title")
     .all() as { id: string; title: string; path: string }[];
 }
 
@@ -197,19 +197,6 @@ export function listNotes(): NoteListRow[] {
     )
     .all() as (Omit<NoteListRow, "excerpt"> & { content: string })[];
   return rows.map(({ content, ...r }) => ({ ...r, excerpt: makeExcerpt(content, r.title) }));
-}
-
-/** 查询：有日记文件的日期集合（月历圆点），返回 YYYY-MM-DD */
-export function getJournalDates(): Set<string> {
-  const rows = getDb()
-    .prepare("SELECT path FROM pages WHERE type = 'journal'")
-    .all() as { path: string }[];
-  const out = new Set<string>();
-  for (const r of rows) {
-    const m = /journal\/\d{4}\/(\d{4}-\d{2}-\d{2})\.md$/.exec(r.path);
-    if (m) out.add(m[1]);
-  }
-  return out;
 }
 
 /** 查询：按相对路径取页面行 */

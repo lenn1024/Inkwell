@@ -8,7 +8,6 @@ export interface DataStats {
   dataDir: string;
   counts: {
     note: number;
-    journal: number;
     tasksOpen: number;
     tasksDone: number;
     bookmarks: number;
@@ -80,7 +79,6 @@ export function getDataStats(): DataStats {
     dataDir: DATA_DIR,
     counts: {
       note: byType["note"] ?? 0,
-      journal: byType["journal"] ?? 0,
       tasksOpen,
       tasksDone,
       bookmarks: (db.prepare("SELECT COUNT(*) AS n FROM bookmarks").get() as { n: number }).n,

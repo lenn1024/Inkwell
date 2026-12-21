@@ -31,9 +31,9 @@ function getMarkdown(editor: Editor): string | null {
 export interface PageEditorProps {
   page: PageData;
   pages: PageRef[];
-  /** 页面标题不在正文里时（日记/笔记）由外部传入，渲染在编辑区上方 */
+  /** 页面标题不在正文里时由外部传入，渲染在编辑区上方 */
   docTitle?: string;
-  /** 笔记元数据编辑：标题就地改名 + 标签增删 + 删除笔记（日记不启用） */
+  /** 笔记元数据编辑：标题就地改名 + 标签增删 + 删除笔记 */
   metaEditable?: boolean;
 }
 

@@ -4,12 +4,11 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Command } from "cmdk";
 import * as Dialog from "@radix-ui/react-dialog";
-import { CalendarDays, Search, NotebookPen, ListTodo, Bookmark } from "lucide-react";
+import { Search, NotebookPen, ListTodo, Bookmark } from "lucide-react";
 import { ALL_NAV_ITEMS } from "@/components/shell/nav";
 import { Kbd } from "@/components/ui/Kbd";
 import { searchContent } from "@/lib/actions/search";
 import { contentHref } from "@/lib/routes";
-import { todayStr } from "@/lib/dates";
 import type { SearchHit } from "@/lib/search";
 
 export interface PaletteAction {
@@ -25,14 +24,12 @@ const SEARCH_DEBOUNCE = 150;
 
 const HIT_ICON = {
   note: NotebookPen,
-  journal: CalendarDays,
   task: ListTodo,
   bookmark: Bookmark,
 } as const;
 
 const HIT_LABEL = {
   note: "笔记",
-  journal: "日记",
   task: "任务",
   bookmark: "收藏",
 } as const;
@@ -143,7 +140,7 @@ export function CommandPalette({
                   composingRef.current = true;
                 }}
                 onCompositionEnd={onCompositionEnd}
-                placeholder="搜索笔记、日记、任务、收藏…"
+                placeholder="搜索笔记、任务、收藏…"
                 className="h-12 w-full bg-transparent text-[15px] text-ink outline-none placeholder:text-ink-tertiary"
               />
               {searching ? (
@@ -173,15 +170,6 @@ export function CommandPalette({
                       }}
                     />
                   ))}
-                  {!hasQuery && (
-                    <PaletteRow
-                      value="action:journal-today"
-                      label="打开今天的日记"
-                      icon={<CalendarDays size={16} strokeWidth={1.5} />}
-                      kbd={["日记"]}
-                      onSelect={() => navigate(`/journal/${todayStr()}`)}
-                    />
-                  )}
                 </Command.Group>
               )}
 
@@ -234,7 +222,7 @@ export function CommandPalette({
 }
 
 function groupByType(hits: SearchHit[]): { type: keyof typeof HIT_LABEL; hits: SearchHit[] }[] {
-  const order: (keyof typeof HIT_LABEL)[] = ["note", "journal", "task", "bookmark"];
+  const order: (keyof typeof HIT_LABEL)[] = ["note", "task", "bookmark"];
   const map = new Map<keyof typeof HIT_LABEL, SearchHit[]>();
   for (const hit of hits) {
     const arr = map.get(hit.type) ?? [];

@@ -7,7 +7,7 @@ import { getDb } from "./db";
  * 返回扁平命中数组，调用方按 type 分组渲染。
  */
 
-export type SearchHitType = "note" | "journal" | "task" | "bookmark";
+export type SearchHitType = "note" | "task" | "bookmark";
 
 export interface SearchHit {
   id: string;

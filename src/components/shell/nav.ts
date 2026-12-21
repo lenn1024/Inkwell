@@ -1,6 +1,5 @@
 import {
   Bookmark,
-  Calendar,
   ListTodo,
   NotebookPen,
   Settings,
@@ -26,10 +25,7 @@ export interface NavSection {
 export const NAV_SECTIONS: NavSection[] = [
   {
     title: "记录",
-    items: [
-      { id: "notes", href: "/notes", label: "笔记", icon: NotebookPen, crumb: "笔记" },
-      { id: "journal", href: "/journal", label: "日记", icon: Calendar, crumb: "日记" },
-    ],
+    items: [{ id: "notes", href: "/notes", label: "笔记", icon: NotebookPen, crumb: "笔记" }],
   },
   {
     title: "生活",

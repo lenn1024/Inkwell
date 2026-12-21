@@ -6,11 +6,10 @@ import { rebuildAll } from "../src/lib/indexer";
 import { newPageFile, writePageFile, listAllMdFiles } from "../src/lib/content";
 import { CONTENT_DIR } from "../src/lib/paths";
 import { getDb } from "../src/lib/db";
-import { pad2, todayStr, journalRelPath, journalTitle } from "../src/lib/dates";
+import { pad2, todayStr } from "../src/lib/dates";
 import { tagsToString, extractHighlights } from "../src/lib/bookmarks-core";
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
-import path from "node:path";
 
 /** 种子：3 篇笔记（type: note，进入 notes 列表与搜索） */
 const notes: { title: string; relPath: string; body: string; tags?: string[] }[] = [
@@ -58,48 +57,6 @@ const notes: { title: string; relPath: string; body: string; tags?: string[] }[]
   },
 ];
 
-/** 种子：最近 3 天的日记（index 0=今天，1=昨天，2=前天） */
-const journalBodies: string[] = [
-  `## 今日待办
-
-- [ ] 整理本周笔记
-- [ ] 写周回顾
-- [ ] 读完《卡片盒笔记》第三章
-
-## 记录
-
-
-
-## 感想
-
-试着把每天最重要的三件事写在日记开头，一天的目标会清晰很多。`,
-  `## 今日待办
-
-- [x] 快走 30 分钟
-- [x] 写完周报
-- [ ] 预约牙医复查
-
-## 记录
-
-任务列表里逾期项越积越多，决定每天清一条，先从「买滤纸和咖啡豆」开始。
-
-## 感想
-
-睡前没刷手机，看书 20 分钟就困了——早睡原来这么容易。`,
-  `## 今日待办
-
-- [x] 把会议纪要归档进收藏
-- [ ] 读完《卡片盒笔记》第二章
-
-## 记录
-
-下午的雨下了一整个小时。泡了埃塞水洗，酸质比上次明亮，参数记进了[[手冲咖啡参数实验]]。
-
-## 感想
-
-把两条旧笔记连起来的时候，忽然看出了它们说的是同一件事。`,
-];
-
 function main(): void {
   fs.mkdirSync(CONTENT_DIR, { recursive: true });
   const existing = new Set(listAllMdFiles());
@@ -111,30 +68,6 @@ function main(): void {
       newPageFile({ title: n.title, type: "note", relPath: n.relPath, body: n.body, tags: n.tags }),
     );
     created++;
-  }
-  // 最近 3 天日记（journalBodies[0]=今天）
-  const today = todayStr();
-  const addDays = (delta: number) => {
-    const d = new Date(`${today}T00:00:00`);
-    d.setDate(d.getDate() + delta);
-    return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
-  };
-  journalBodies.forEach((body, i) => {
-    const date = addDays(-i);
-    const relPath = journalRelPath(date);
-    if (existing.has(relPath)) return;
-    writePageFile(newPageFile({ title: journalTitle(date), type: "journal", relPath, body }));
-    created++;
-  });
-  // templates
-  const dailyTpl = path.join(CONTENT_DIR, "templates/daily.md");
-  if (!fs.existsSync(dailyTpl)) {
-    fs.mkdirSync(path.dirname(dailyTpl), { recursive: true });
-    fs.writeFileSync(
-      dailyTpl,
-      `---\ntitle: 日记模板\ntype: note\n---\n\n## 今日待办\n\n- [ ] \n\n## 记录\n\n\n## 感悟\n\n`,
-      "utf8",
-    );
   }
   const count = rebuildAll();
   console.log(`seed 完成：新建 ${created} 页，索引 ${count} 个文件`);

@@ -8,7 +8,7 @@ export interface PageFrontmatter {
   title: string;
   aliases: string[];
   tags: string[];
-  type: "note" | "journal";
+  type: "note";
   created: string;
   updated: string;
   /** 笔记置顶（仅 notes 列表用；false 时省略不写盘） */

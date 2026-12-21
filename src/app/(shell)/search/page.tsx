@@ -34,7 +34,7 @@ export default async function SearchPage({
             name="q"
             defaultValue={query}
             autoFocus
-            placeholder="搜索笔记、日记、任务、收藏…"
+            placeholder="搜索笔记、任务、收藏…"
             className="h-10 w-full rounded-btn border border-hairline bg-surface px-3.5 text-[15px] text-ink outline-none transition-colors placeholder:text-ink-tertiary focus:border-accent"
           />
           <button
@@ -72,13 +72,12 @@ export default async function SearchPage({
 
 const TYPE_LABEL: Record<SearchHit["type"], string> = {
   note: "笔记",
-  journal: "日记",
   task: "任务",
   bookmark: "收藏",
 };
 
 function groupHits(hits: SearchHit[]): { type: SearchHit["type"]; hits: SearchHit[] }[] {
-  const order: SearchHit["type"][] = ["note", "journal", "task", "bookmark"];
+  const order: SearchHit["type"][] = ["note", "task", "bookmark"];
   const map = new Map<SearchHit["type"], SearchHit[]>();
   for (const hit of hits) {
     const arr = map.get(hit.type) ?? [];
@@ -112,6 +111,5 @@ function SearchRow({ hit }: { hit: SearchHit }) {
 function contentPathHref(path: string): string {
   const p = path.replace(/\.md$/, "");
   if (p.startsWith("notes/")) return `/notes/${encodeURIComponent(p.slice(6))}`;
-  if (p.startsWith("journal/")) return `/journal/${p.split("/").pop()}`;
   return "/notes";
 }

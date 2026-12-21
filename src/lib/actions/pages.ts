@@ -16,7 +16,7 @@ function refresh(): void {
   revalidatePath("/", "layout");
 }
 
-/** 更新页面正文 + frontmatter 元数据（笔记/日记的 autosave 走这里） */
+/** 更新页面正文 + frontmatter 元数据（笔记编辑器的 autosave 走这里） */
 export async function updatePage(input: {
   id: string;
   body?: string;

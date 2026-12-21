@@ -330,7 +330,7 @@
   pointer-events: none;
 }
 
-/* 任务清单（日记/笔记里的 `- [ ]`）：纸面复选框 + 左对齐 */
+/* 任务清单（笔记里的 `- [ ]`）：纸面复选框 + 左对齐 */
 .tiptap-prose ul[data-type="taskList"] {
   list-style: none;
   padding-left: 0.15em;
@@ -366,7 +366,7 @@
   text-decoration-color: var(--tl-paper-hairline-strong);
 }
 
-/* 日记/笔记的页外标题（标题不进正文，H1 语义保留给文档结构） */
+/* 笔记的页外标题（标题不进正文，H1 语义保留给文档结构） */
 .paper-doc-title {
   font-family: var(--font-serif);
   font-size: 34px;

@@ -1,4 +1,4 @@
-/** 笔记/日记编辑页的数据形态（从磁盘 frontmatter + 索引行组装） */
+/** 笔记编辑页的数据形态（从磁盘 frontmatter + 索引行组装） */
 export interface PageData {
   id: string;
   path: string;

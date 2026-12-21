@@ -16,7 +16,6 @@ function formatBytes(n: number): string {
 
 const COUNT_ITEMS: Array<{ key: keyof DataStats["counts"]; label: string }> = [
   { key: "note", label: "笔记" },
-  { key: "journal", label: "日记" },
   { key: "tasksOpen", label: "任务 · 进行中" },
   { key: "tasksDone", label: "任务 · 已完成" },
   { key: "bookmarks", label: "收藏" },

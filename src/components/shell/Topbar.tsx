@@ -28,10 +28,10 @@ export function Topbar({ onOpenPalette }: { onOpenPalette: () => void }) {
           <ChevronRight size={12} strokeWidth={1.5} />
         </span>
         <Link
-          href={current?.href ?? "/journal"}
+          href={current?.href ?? "/notes"}
           className="truncate text-[13px] font-medium text-ink-muted transition-colors duration-150 hover:text-ink"
         >
-          {current?.crumb ?? "日记"}
+          {current?.crumb ?? "笔记"}
         </Link>
       </nav>
 
