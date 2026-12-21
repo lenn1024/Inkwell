@@ -108,6 +108,9 @@
   html {
     color-scheme: dark;
   }
+  html[data-theme="light"] {
+    color-scheme: light;
+  }
 
   body {
     background: var(--tl-canvas);
@@ -152,7 +155,7 @@
     background-clip: content-box;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #52525a;
+    background: var(--tl-scrollbar-hover);
     background-clip: content-box;
   }
   ::-webkit-scrollbar-track {

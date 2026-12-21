@@ -40,6 +40,9 @@ export const metadata: Metadata = {
   applicationName: "Isle",
 };
 
+/** 首屏防闪烁：绘制前把生效主题落到 <html data-theme>（与 lib/theme.ts 同一套约定） */
+const THEME_INIT = `(function(){try{var t=localStorage.getItem("isle.theme");var p=(t==="light"||t==="system")?t:"dark";var d=p==="dark"||(p==="system"&&window.matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.setAttribute("data-theme",d?"dark":"light")}catch(e){}})()`;
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -48,9 +51,12 @@ export default function RootLayout({
   return (
     <html
       lang="zh-CN"
+      data-theme="dark"
+      suppressHydrationWarning
       className={`${inter.variable} ${jetbrainsMono.variable} ${notoSansSC.variable} ${notoSerifSC.variable}`}
     >
       <body className="font-ui antialiased">
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT }} />
         <ToastProvider>{children}</ToastProvider>
       </body>
     </html>

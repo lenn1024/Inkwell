@@ -2,9 +2,10 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Database, Download, FolderOpen, RefreshCw, Upload } from "lucide-react";
+import { Database, Download, FolderOpen, Palette, RefreshCw, Upload } from "lucide-react";
 import { useToast } from "@/components/ui/Toast";
 import { rebuildIndexAction, importBackup } from "@/lib/actions/settings";
+import { ThemeSelector } from "./ThemeSelector";
 import type { DataStats } from "@/lib/settings";
 import { cn } from "@/lib/utils";
 
@@ -82,8 +83,20 @@ export function SettingsBoard({ stats }: { stats: DataStats }) {
           <Database size={22} strokeWidth={1.75} className="text-ink-tertiary" />
           设置
         </h1>
-        <p className="mt-1 text-[13px] text-ink-subtle">数据目录、索引与备份</p>
+        <p className="mt-1 text-[13px] text-ink-subtle">外观、数据目录、索引与备份</p>
       </header>
+
+      {/* 外观（主题） */}
+      <section className="rounded-card border border-hairline bg-surface p-5">
+        <h2 className="flex items-center gap-2 text-[15px] font-medium text-ink">
+          <Palette size={16} strokeWidth={1.5} className="text-ink-tertiary" />
+          外观
+        </h2>
+        <p className="mt-2 text-[13px] leading-relaxed text-ink-subtle">
+          深色 / 浅色 / 跟随系统，选择即生效并记忆在本地。
+        </p>
+        <ThemeSelector />
+      </section>
 
       {/* 数据概况 */}
       <section className="rounded-card border border-hairline bg-surface p-5">
