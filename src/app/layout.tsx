@@ -41,7 +41,7 @@ export const metadata: Metadata = {
 };
 
 /** 首屏防闪烁：绘制前把生效主题落到 <html data-theme>（与 lib/theme.ts 同一套约定） */
-const THEME_INIT = `(function(){try{var t=localStorage.getItem("isle.theme");var p=(t==="light"||t==="system")?t:"dark";var d=p==="dark"||(p==="system"&&window.matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.setAttribute("data-theme",d?"dark":"light")}catch(e){}})()`;
+const THEME_INIT = `(function(){try{var t=localStorage.getItem("isle.theme");var p=(t==="light"||t==="nebula"||t==="sakura"||t==="system")?t:"dark";var r=p==="system"?(window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):p;document.documentElement.setAttribute("data-theme",r)}catch(e){}})()`;
 
 export default function RootLayout({
   children,

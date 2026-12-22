@@ -132,3 +132,108 @@ html[data-theme="light"] {
 
   --tl-scrollbar-hover: #8d897f;
 }
+
+/* ============================================================
+   暖星云 Nebula：暖紫夜空。深色壳 + 玫瑰强调；纸面保持暖纸，
+   只换链接/选区色。color-scheme: dark。
+   ============================================================ */
+html[data-theme="nebula"] {
+  /* 外壳区（暖梅紫阶梯） */
+  --tl-canvas: #100c11;
+  --tl-surface: #191219;
+  --tl-surface-2: #201720;
+  --tl-surface-3: #251b25;
+  --tl-surface-4: #2b202b;
+
+  --tl-hairline: #342734;
+  --tl-hairline-strong: #483948;
+  --tl-hairline-bright: #564456;
+
+  --tl-ink: #faf7fa;
+  --tl-ink-muted: #e2d6e5;
+  --tl-ink-subtle: #a89bb0;
+  --tl-ink-tertiary: #7c6f85;
+
+  --tl-accent: #c34a84; /* 玫瑰星云，白字 4.5:1 */
+  --tl-accent-hover: #e0709f;
+  --tl-focus: #c34a84;
+
+  --tl-success: #33b25a;
+  --tl-warning: #eda54d;
+  --tl-error: #ee5d5d;
+
+  --tl-urgent: #ee5d5d;
+  --tl-high: #eda54d;
+  --tl-medium: #a89bb0;
+  --tl-low: #7c6f85;
+
+  --tl-overlay-highlight: rgba(255, 230, 245, 0.06);
+
+  /* 纸面只换 accent 家族，正文仍暖纸 */
+  --tl-paper-accent: #a83e73;
+  --tl-paper-selection: #f5dee9;
+
+  --tl-shadow-paper: 0 32px 64px -24px rgba(26, 12, 22, 0.65);
+  --tl-shadow-overlay: 0 16px 40px -12px rgba(26, 12, 22, 0.6);
+  --tl-shadow-toast: 0 12px 32px -12px rgba(26, 12, 22, 0.55);
+
+  --tl-scrollbar-hover: #6d5a70;
+}
+
+/* ============================================================
+   樱花粉 Sakura：浅粉。粉雾壳 + 深玫瑰强调；纸面染极淡粉。
+   color-scheme: light。
+   ============================================================ */
+html[data-theme="sakura"] {
+  /* 外壳区（粉雾阶梯） */
+  --tl-canvas: #f8eef2;
+  --tl-surface: #fdf8fa;
+  --tl-surface-2: #f4eaee;
+  --tl-surface-3: #ffffff;
+  --tl-surface-4: #ebdce3;
+
+  --tl-hairline: #e8d8df;
+  --tl-hairline-strong: #d1b8c3;
+  --tl-hairline-bright: #ad93a2;
+
+  --tl-ink: #22121a;
+  --tl-ink-muted: #4b3640;
+  --tl-ink-subtle: #6e5560; /* ≥4.5:1 on surface（12px 小字守 AA） */
+  --tl-ink-tertiary: #96737f;
+
+  --tl-accent: #bd3f74; /* 深玫瑰，白字 5:1 */
+  --tl-accent-hover: #a63566;
+  --tl-focus: #bd3f74;
+
+  --tl-success: #1f8b3a;
+  --tl-warning: #a86a00;
+  --tl-error: #cc3535;
+
+  --tl-urgent: #cc3535;
+  --tl-high: #a86a00;
+  --tl-medium: #6e5560;
+  --tl-low: #96737f;
+
+  --tl-overlay-highlight: rgba(255, 255, 255, 0.7);
+
+  /* 纸面染极淡粉，正文仍高对比 */
+  --tl-paper-bg: #fdf9fa;
+  --tl-paper-card: #ffffff;
+  --tl-paper-tint: #f8eff2;
+  --tl-paper-hairline: #eee0e5;
+  --tl-paper-hairline-strong: #d2bac4;
+  --tl-paper-ink: #261520;
+  --tl-paper-body: #402d36;
+  --tl-paper-ink-muted: #785964;
+  --tl-paper-ink-subtle: #a28691;
+  --tl-paper-accent: #b5386c;
+  --tl-paper-selection: #f8dde8;
+  --tl-paper-highlight: #f2e2a0;
+
+  /* 投影带玫瑰底，浅底上放轻 */
+  --tl-shadow-paper: 0 32px 64px -24px rgba(90, 48, 68, 0.22);
+  --tl-shadow-overlay: 0 16px 40px -12px rgba(90, 48, 68, 0.2);
+  --tl-shadow-toast: 0 12px 32px -12px rgba(90, 48, 68, 0.18);
+
+  --tl-scrollbar-hover: #ad93a2;
+}

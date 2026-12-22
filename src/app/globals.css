@@ -108,7 +108,8 @@
   html {
     color-scheme: dark;
   }
-  html[data-theme="light"] {
+  html[data-theme="light"],
+  html[data-theme="sakura"] {
     color-scheme: light;
   }
 

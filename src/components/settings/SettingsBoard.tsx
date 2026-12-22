@@ -93,7 +93,7 @@ export function SettingsBoard({ stats }: { stats: DataStats }) {
           外观
         </h2>
         <p className="mt-2 text-[13px] leading-relaxed text-ink-subtle">
-          深色 / 浅色 / 跟随系统，选择即生效并记忆在本地。
+          深色 / 浅色 / 暖星云 / 樱花粉，选择即生效并记忆在本地；跟随系统时按系统偏好切换深浅两色。
         </p>
         <ThemeSelector />
       </section>
