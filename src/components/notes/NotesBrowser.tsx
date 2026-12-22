@@ -251,8 +251,8 @@ function NoteCard({ note, busy, confirming, onTogglePin, onDelete }: NoteCardPro
   return (
     <li className="group relative flex items-start gap-2 rounded-card border border-hairline bg-surface py-4 pr-2 pl-5 transition-colors duration-150 hover:border-hairline-strong hover:bg-surface-2">
       <div className="min-w-0 flex-1 pt-0.5">
-        {/* 标题 + 摘要：整块可点进笔记 */}
-        <Link href={noteHref(note.path)} className="block min-w-0">
+        {/* 标题 + 摘要：整块可点进笔记（prefetch：列表渲染时后台预取详情，点击即出） */}
+        <Link href={noteHref(note.path)} prefetch={true} className="block min-w-0">
           <span className="block truncate text-[15.5px] font-medium leading-snug text-ink">
             {note.pinned > 0 && (
               <Pin size={13} strokeWidth={2} className="mr-1.5 inline-block -translate-y-0.5 text-accent" aria-hidden />
@@ -265,7 +265,7 @@ function NoteCard({ note, busy, confirming, onTogglePin, onDelete }: NoteCardPro
         </Link>
         {/* meta 行不嵌在标题链接里（HTML 不允许 a 套 a）：时间/字数小链接 + 标签过滤链接 */}
         <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-subtle">
-          <Link href={noteHref(note.path)} className="shrink-0 font-medium transition-colors hover:text-ink">
+          <Link href={noteHref(note.path)} prefetch={true} className="shrink-0 font-medium transition-colors hover:text-ink">
             {fmtWhen(note.updated_at, false)}
           </Link>
           {note.word_count > 0 && (
