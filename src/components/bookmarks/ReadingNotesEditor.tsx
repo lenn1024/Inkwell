@@ -8,9 +8,11 @@ import TaskList from "@tiptap/extension-task-list";
 import TaskItem from "@tiptap/extension-task-item";
 import { Markdown } from "tiptap-markdown";
 import { Highlight } from "@/lib/markdown/Highlight";
+import { PaperUnderline } from "@/lib/markdown/Underline";
 import { saveReadingNotes, updateBookmarkTitle } from "@/lib/actions/bookmarks";
 import { resetSaveIndicator, setSaveIndicator } from "@/lib/save-indicator";
 import { useGlobalHotkeys } from "@/lib/hotkeys";
+import { EditorToolbar } from "@/components/notes/EditorToolbar";
 import type { BookmarkRow } from "@/lib/bookmarks-core";
 
 const AUTOSAVE_DELAY = 800;
@@ -41,11 +43,12 @@ export function ReadingNotesEditor({
   const editor = useEditor({
     immediatelyRender: false,
     extensions: [
-      StarterKit,
+      StarterKit.configure({ link: { openOnClick: false, autolink: false }, underline: false }),
       TaskList,
       TaskItem.configure({ nested: true }),
       Placeholder.configure({ placeholder: "摘录、想法… 用 ==双等号== 标出高亮" }),
       Highlight,
+      PaperUnderline,
       Markdown.configure({ html: false, breaks: false, linkify: false }),
     ],
     content: initialRef.current || "",
@@ -142,6 +145,7 @@ export function ReadingNotesEditor({
             {bookmark.title}
           </button>
         )}
+        <EditorToolbar editor={editor} />
         <EditorContent editor={editor} />
       </div>
       <footer className="mt-4 flex items-center gap-3 text-xs text-ink-subtle">

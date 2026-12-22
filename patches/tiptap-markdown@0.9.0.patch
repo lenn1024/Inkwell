@@ -1,0 +1,35 @@
+diff --git a/dist/tiptap-markdown.es.js b/dist/tiptap-markdown.es.js
+index da5639e4626c582c1836cdd62799f481104019c2..06669168c9ee93e7417bea9afcd883891282bfd9 100644
+--- a/dist/tiptap-markdown.es.js
++++ b/dist/tiptap-markdown.es.js
+@@ -129,7 +129,15 @@ class MarkdownSerializerState extends MarkdownSerializerState$1 {
+         start,
+         end
+       } = this.normalizeInline(top);
+-      this.out = trimInline(this.out, delimiter, start, end);
++      // PATCH (isle): PM >= 1.14 defers inline output to inlineContext.text, so
++      // the out.length snapshots taken in markString() are frozen at block-prefix
++      // length. The whole inlines/trimInline machinery was written against PM
++      // versions that appended inline content to out directly, where it expelled
++      // whitespace enclosed by marks. PM 1.14.2's processInline(Markup.expel)
++      // already does that natively, so this post-render splice only ever
++      // deletes the mark's OPENING delimiter (start === end === prefix length,
++      // trimInline's to-from < delim.length+1 branch). Disable it.
++      // this.out = trimInline(this.out, delimiter, start, end);
+       this.inlines.pop();
+     }
+   }
+diff --git a/dist/tiptap-markdown.umd.js b/dist/tiptap-markdown.umd.js
+index b6821179d6ab8b7d3086995a200a487e077da5e8..d464447dfc2568ebf1f17786bc2eb155607af3dc 100644
+--- a/dist/tiptap-markdown.umd.js
++++ b/dist/tiptap-markdown.umd.js
+@@ -127,7 +127,8 @@ var __publicField = (obj, key, value) => {
+           start,
+           end
+         } = this.normalizeInline(top);
+-        this.out = trimInline(this.out, delimiter, start, end);
++        // PATCH (isle): see tiptap-markdown.es.js — disable broken trimInline splice
++        // this.out = trimInline(this.out, delimiter, start, end);
+         this.inlines.pop();
+       }
+     }

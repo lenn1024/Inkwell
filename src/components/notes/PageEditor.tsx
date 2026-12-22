@@ -10,6 +10,8 @@ import TaskItem from "@tiptap/extension-task-item";
 import { Markdown } from "tiptap-markdown";
 import { Plus, Trash2, X } from "lucide-react";
 import { WikiLink } from "@/lib/markdown/Wikilink";
+import { Highlight } from "@/lib/markdown/Highlight";
+import { PaperUnderline } from "@/lib/markdown/Underline";
 import { updatePage, deletePage } from "@/lib/actions/pages";
 import { createNote, setNoteTags } from "@/lib/actions/notes";
 import { resetSaveIndicator, setSaveIndicator } from "@/lib/save-indicator";
@@ -19,6 +21,7 @@ import { contentHref } from "@/lib/routes";
 import { fmtWhen } from "@/lib/format";
 import type { PageRef, PageData } from "./types";
 import { WikilinkSuggest } from "./WikilinkSuggest";
+import { EditorToolbar } from "./EditorToolbar";
 
 const AUTOSAVE_DELAY = 800;
 
@@ -67,11 +70,15 @@ export function PageEditor({ page, pages, docTitle, metaEditable = false }: Page
   const editor = useEditor({
     immediatelyRender: false,
     extensions: [
-      StarterKit,
+      // link: 开启链接 mark（工具条 + tiptap-markdown 序列化 [text](url)）
+      // underline: false → 换 PaperUnderline（原生版无 markdown 持久化，存盘即丢）
+      StarterKit.configure({ link: { openOnClick: false, autolink: false }, underline: false }),
       TaskList,
       TaskItem.configure({ nested: true }),
       Placeholder.configure({ placeholder: "开始书写…" }),
       WikiLink,
+      Highlight,
+      PaperUnderline,
       Markdown.configure({ html: false, breaks: false, linkify: false }),
     ],
     content: initialRef.current,
@@ -357,6 +364,7 @@ export function PageEditor({ page, pages, docTitle, metaEditable = false }: Page
           </div>
         )}
 
+        <EditorToolbar editor={editor} />
         <EditorContent editor={editor} />
         {editor && suggest && (
           <WikilinkSuggest
