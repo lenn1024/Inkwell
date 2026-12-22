@@ -72,6 +72,8 @@ pnpm seed    # 重新生成示例内容
 pnpm reindex # 扫描 data/content 重建 SQLite 索引（外部工具改文件后用）
 ```
 
+性能提示：`pnpm dev` 按需编译，重启后每个路由首次访问要现编译（数秒一次），属开发模式正常行为；日常使用建议 `pnpm build && pnpm start`，笔记列表已预取详情页，点击即开。
+
 技术栈：Next.js 15（App Router, Server Actions）、React 19、Tailwind CSS 4、TipTap 3 + tiptap-markdown、better-sqlite3（FTS5）、zod、vitest。零运行时外部依赖，编辑器内容序列化为纯 Markdown 存储。
 
 ## 目录速览
