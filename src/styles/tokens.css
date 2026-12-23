@@ -13,6 +13,7 @@
   --tl-surface-2: #141516; /* 列表 / 次级面板 */
   --tl-surface-3: #18191a; /* 弹层 / 命令面板 */
   --tl-surface-4: #191a1b; /* 悬停态 / 激活行 */
+  --tl-sidebar-bg: var(--tl-surface); /* 侧栏底：默认随 surface，樱花粉覆写与主区同色 */
 
   /* 发丝线 */
   --tl-hairline: #23252a;
@@ -134,29 +135,29 @@ html[data-theme="light"] {
 }
 
 /* ============================================================
-   暖星云 Nebula：暖紫夜空。深色壳 + 玫瑰强调；纸面保持暖纸，
+   暖星云 Nebula：琥珀夜空。暖棕深壳 + 暖金强调；纸面保持暖纸，
    只换链接/选区色。color-scheme: dark。
    ============================================================ */
 html[data-theme="nebula"] {
-  /* 外壳区（暖梅紫阶梯） */
-  --tl-canvas: #100c11;
-  --tl-surface: #191219;
-  --tl-surface-2: #201720;
-  --tl-surface-3: #251b25;
-  --tl-surface-4: #2b202b;
+  /* 外壳区（暖棕 umber 阶梯） */
+  --tl-canvas: #12100b;
+  --tl-surface: #1a1712;
+  --tl-surface-2: #211d16;
+  --tl-surface-3: #26211a;
+  --tl-surface-4: #2c261e;
 
-  --tl-hairline: #342734;
-  --tl-hairline-strong: #483948;
-  --tl-hairline-bright: #564456;
+  --tl-hairline: #362e21;
+  --tl-hairline-strong: #4a4030;
+  --tl-hairline-bright: #584c39;
 
-  --tl-ink: #faf7fa;
-  --tl-ink-muted: #e2d6e5;
-  --tl-ink-subtle: #a89bb0;
-  --tl-ink-tertiary: #7c6f85;
+  --tl-ink: #faf7ef;
+  --tl-ink-muted: #e8e0d0;
+  --tl-ink-subtle: #b3a78f; /* 7.5:1 on surface（12px 小字守 AA） */
+  --tl-ink-tertiary: #82765e; /* 占位 / 辅助（非正文） */
 
-  --tl-accent: #c34a84; /* 玫瑰星云，白字 4.5:1 */
-  --tl-accent-hover: #e0709f;
-  --tl-focus: #c34a84;
+  --tl-accent: #a16207; /* 暖琥珀金，白字 4.9:1 */
+  --tl-accent-hover: #8a6100; /* 加深式 hover（同深色主题模式），白字 5.5:1 */
+  --tl-focus: #a16207;
 
   --tl-success: #33b25a;
   --tl-warning: #eda54d;
@@ -164,20 +165,20 @@ html[data-theme="nebula"] {
 
   --tl-urgent: #ee5d5d;
   --tl-high: #eda54d;
-  --tl-medium: #a89bb0;
-  --tl-low: #7c6f85;
+  --tl-medium: #b3a78f;
+  --tl-low: #82765e;
 
-  --tl-overlay-highlight: rgba(255, 230, 245, 0.06);
+  --tl-overlay-highlight: rgba(255, 240, 214, 0.06);
 
   /* 纸面只换 accent 家族，正文仍暖纸 */
-  --tl-paper-accent: #a83e73;
-  --tl-paper-selection: #f5dee9;
+  --tl-paper-accent: #8a6100;
+  --tl-paper-selection: #f6e7c6;
 
-  --tl-shadow-paper: 0 32px 64px -24px rgba(26, 12, 22, 0.65);
-  --tl-shadow-overlay: 0 16px 40px -12px rgba(26, 12, 22, 0.6);
-  --tl-shadow-toast: 0 12px 32px -12px rgba(26, 12, 22, 0.55);
+  --tl-shadow-paper: 0 32px 64px -24px rgba(22, 15, 5, 0.65);
+  --tl-shadow-overlay: 0 16px 40px -12px rgba(22, 15, 5, 0.6);
+  --tl-shadow-toast: 0 12px 32px -12px rgba(22, 15, 5, 0.55);
 
-  --tl-scrollbar-hover: #6d5a70;
+  --tl-scrollbar-hover: #6e5f45;
 }
 
 /* ============================================================
@@ -195,6 +196,9 @@ html[data-theme="sakura"] {
   --tl-hairline: #e8d8df;
   --tl-hairline-strong: #d1b8c3;
   --tl-hairline-bright: #ad93a2;
+
+  /* 侧栏与主区同底（界面反馈：左右颜色保持一致） */
+  --tl-sidebar-bg: #f8eef2;
 
   --tl-ink: #22121a;
   --tl-ink-muted: #4b3640;

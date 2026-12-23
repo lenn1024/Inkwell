@@ -11,6 +11,7 @@
   --color-surface-2: var(--tl-surface-2);
   --color-surface-3: var(--tl-surface-3);
   --color-surface-4: var(--tl-surface-4);
+  --color-sidebar: var(--tl-sidebar-bg);
   --color-hairline: var(--tl-hairline);
   --color-hairline-strong: var(--tl-hairline-strong);
   --color-hairline-bright: var(--tl-hairline-bright);
