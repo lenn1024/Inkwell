@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import Database from "better-sqlite3";
 import { escapeLike, ftsPhrase, likePattern, searchAll, isShortQuery } from "../src/lib/search";
 
 describe("isShortQuery（LIKE 降级策略）", () => {
@@ -42,40 +43,103 @@ describe("escapeLike / likePattern", () => {
   });
 });
 
-describe("searchAll（集成 · data/app.db 实际数据）", () => {
+/** 自足的内存库：不再依赖 data/app.db 的真实用户数据 */
+function makeDb(): Database.Database {
+  const db = new Database(":memory:");
+  db.exec(`
+    CREATE TABLE pages (
+      id TEXT PRIMARY KEY,
+      path TEXT NOT NULL,
+      type TEXT NOT NULL DEFAULT 'note',
+      title TEXT NOT NULL,
+      aliases TEXT NOT NULL DEFAULT '',
+      tags TEXT NOT NULL DEFAULT '',
+      updated_at TEXT NOT NULL
+    );
+    CREATE VIRTUAL TABLE pages_fts USING fts5(
+      id UNINDEXED, title, aliases, content,
+      tokenize = 'trigram'
+    );
+    CREATE TABLE tasks (
+      id TEXT PRIMARY KEY, title TEXT, notes TEXT,
+      status TEXT NOT NULL DEFAULT 'todo'
+    );
+    CREATE TABLE bookmarks (
+      id TEXT PRIMARY KEY, title TEXT, url TEXT, tags TEXT, reading_notes TEXT,
+      status TEXT NOT NULL DEFAULT 'inbox'
+    );
+  `);
+  const addPage = (
+    id: string,
+    title: string,
+    path: string,
+    content: string,
+    updatedAt: string,
+    aliases = "",
+    tags = "",
+  ) => {
+    db.prepare(
+      "INSERT INTO pages(id, path, type, title, aliases, tags, updated_at) VALUES (?, ?, 'note', ?, ?, ?, ?)",
+    ).run(id, path, title, aliases, tags, updatedAt);
+    db.prepare("INSERT INTO pages_fts(id, title, aliases, content) VALUES (?, ?, ?, ?)").run(
+      id,
+      title,
+      aliases,
+      content,
+    );
+  };
+  addPage("n1", "手冲咖啡参数实验", "notes/手冲咖啡参数实验.md", "记录几组手冲咖啡参数，方便对比。", "2026-12-23 00:43");
+  addPage("n2", "双链的复利", "notes/双链的复利.md", "卡片盒笔记法让知识产生复利。", "2026-12-23 00:43");
+  db.prepare("INSERT INTO tasks(id, title, notes, status) VALUES (?, ?, ?, 'todo')").run(
+    "t1",
+    "买滤纸和咖啡豆",
+    "咖啡豆",
+  );
+  db.prepare(
+    "INSERT INTO bookmarks(id, title, url, tags, reading_notes, status) VALUES (?, ?, ?, ?, ?, 'inbox')",
+  ).run("b1", "咖啡冲煮指南", "https://example.com/coffee", "咖啡", "手冲");
+  return db;
+}
+
+describe("searchAll（内存库集成）", () => {
   it("空查询返回空数组", () => {
-    expect(searchAll("")).toEqual([]);
-    expect(searchAll("   ")).toEqual([]);
+    const db = makeDb();
+    expect(searchAll("", 24, db)).toEqual([]);
+    expect(searchAll("   ", 24, db)).toEqual([]);
   });
 
-  it("中文 2 字查询走 LIKE 也能命中已有内容（手冲咖啡参数实验笔记存在）", () => {
-    const hits = searchAll("咖啡");
+  it("中文 2 字查询走 LIKE 也能命中已有内容", () => {
+    const db = makeDb();
+    const hits = searchAll("咖啡", 24, db);
     expect(hits.length).toBeGreaterThanOrEqual(1);
     expect(hits.some((h) => h.type === "note" && h.title === "手冲咖啡参数实验")).toBe(true);
   });
 
-  it("≥3 字查询走 FTS 命中正文内容（「手冲咖啡」出现在笔记标题/正文）", () => {
-    const hits = searchAll("手冲咖啡");
+  it("≥3 字查询走 FTS 命中正文内容", () => {
+    const db = makeDb();
+    const hits = searchAll("手冲咖啡", 24, db);
     expect(hits.length).toBeGreaterThanOrEqual(1);
     expect(hits.some((h) => h.title === "手冲咖啡参数实验")).toBe(true);
   });
 
-  it("命中带路径与类型", () => {
-    const hits = searchAll("咖啡");
+  it("命中带路径与类型（含任务与收藏）", () => {
+    const db = makeDb();
+    const hits = searchAll("咖啡", 24, db);
     expect(hits.length).toBeGreaterThanOrEqual(1);
     for (const h of hits) {
       expect(typeof h.id).toBe("string");
       expect(h.id.length).toBeGreaterThan(0);
       // task 与 bookmark 来自 SQLite 表，无 md 路径；其余命中应带 .md 路径
       if (h.type !== "task" && h.type !== "bookmark") {
-        expect(h.path?.endsWith(".md")).toBe(true);
+        expect(h.path.endsWith(".md")).toBe(true);
       }
     }
-    // 收藏命中：正文/标签含「咖啡」的收藏应出现
     expect(hits.some((h) => h.type === "bookmark")).toBe(true);
+    expect(hits.some((h) => h.type === "task")).toBe(true);
   });
 
   it("不存在的词无命中", () => {
-    expect(searchAll("不存在的搜索词xyzzy")).toEqual([]);
+    const db = makeDb();
+    expect(searchAll("不存在的搜索词xyzzy", 24, db)).toEqual([]);
   });
 });

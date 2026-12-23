@@ -7,11 +7,13 @@ import StarterKit from "@tiptap/starter-kit";
 import { Placeholder } from "@tiptap/extensions";
 import TaskList from "@tiptap/extension-task-list";
 import TaskItem from "@tiptap/extension-task-item";
+import Image from "@tiptap/extension-image";
 import { Markdown } from "tiptap-markdown";
 import { Plus, Trash2, X } from "lucide-react";
 import { WikiLink } from "@/lib/markdown/Wikilink";
 import { Highlight } from "@/lib/markdown/Highlight";
 import { PaperUnderline } from "@/lib/markdown/Underline";
+import { ImageUpload } from "@/lib/markdown/ImageUpload";
 import { updatePage, deletePage } from "@/lib/actions/pages";
 import { createNote, setNoteTags } from "@/lib/actions/notes";
 import { resetSaveIndicator, setSaveIndicator } from "@/lib/save-indicator";
@@ -79,6 +81,11 @@ export function PageEditor({ page, pages, docTitle, metaEditable = false }: Page
       WikiLink,
       Highlight,
       PaperUnderline,
+      // 图片：inline 节点 → 段落内 ![alt](src) 序列化（block 节点在 PM serializer 无 closeBlock，段间会粘连）
+      Image.configure({ inline: true }),
+      ImageUpload.configure({
+        onError: (message) => toast({ title: "图片上传失败", description: message, variant: "error" }),
+      }),
       Markdown.configure({ html: false, breaks: false, linkify: false }),
     ],
     content: initialRef.current,

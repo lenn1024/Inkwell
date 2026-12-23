@@ -18,7 +18,11 @@ import {
   Undo2,
   Redo2,
   Highlighter,
+  ImagePlus,
+  Loader2,
 } from "lucide-react";
+import { uploadImage } from "@/lib/image-upload";
+import { useToast } from "@/components/ui/Toast";
 
 /**
  * 编辑器工具条（纸面顶部，滚动时吸顶）：
@@ -30,8 +34,11 @@ import {
  * - 无障碍：toolbar role + aria-pressed + aria-label + 键盘可达（真 button）
  */
 export function EditorToolbar({ editor }: { editor: Editor | null }) {
+  const { toast } = useToast();
   const [linkEditing, setLinkEditing] = React.useState(false);
   const [linkDraft, setLinkDraft] = React.useState("");
+  const [uploading, setUploading] = React.useState(false);
+  const imageInputRef = React.useRef<HTMLInputElement>(null);
 
   // 事务驱动重渲：光标/格式/撤销栈任何变化都刷新按钮态
   const [, bump] = React.useReducer((x: number) => x + 1, 0);
@@ -72,6 +79,24 @@ export function EditorToolbar({ editor }: { editor: Editor | null }) {
     }
     setLinkEditing(false);
     setLinkDraft("");
+  }
+
+  async function onImagePicked(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // 允许再次选择同一文件
+    if (!file || !editor) return;
+    setUploading(true);
+    try {
+      const res = await uploadImage(file);
+      if (res.ok && res.url) {
+        const alt = file.name.replace(/\.[^.]+$/, "");
+        editor.chain().focus().setImage({ src: res.url, alt }).run();
+      } else {
+        toast({ title: "图片上传失败", description: res.error, variant: "error" });
+      }
+    } finally {
+      setUploading(false);
+    }
   }
 
   if (!editor) return null;
@@ -125,6 +150,24 @@ export function EditorToolbar({ editor }: { editor: Editor | null }) {
       <ToolbarButton label="链接" active={st.link} onClick={toggleLink}>
         {st.link ? <Link2Off size={14} strokeWidth={1.75} /> : <Link2 size={14} strokeWidth={1.75} />}
       </ToolbarButton>
+      <ToolbarButton
+        label={uploading ? "图片上传中…" : "添加图片（可粘贴或拖入）"}
+        disabled={uploading}
+        onClick={() => imageInputRef.current?.click()}
+      >
+        {uploading ? (
+          <Loader2 size={14} strokeWidth={1.75} className="animate-spin" />
+        ) : (
+          <ImagePlus size={14} strokeWidth={1.75} />
+        )}
+      </ToolbarButton>
+      <input
+        ref={imageInputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp,image/gif"
+        className="hidden"
+        onChange={onImagePicked}
+      />
 
       <ToolbarDivider />
 

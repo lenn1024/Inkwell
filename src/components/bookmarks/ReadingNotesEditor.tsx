@@ -6,13 +6,16 @@ import StarterKit from "@tiptap/starter-kit";
 import { Placeholder } from "@tiptap/extensions";
 import TaskList from "@tiptap/extension-task-list";
 import TaskItem from "@tiptap/extension-task-item";
+import Image from "@tiptap/extension-image";
 import { Markdown } from "tiptap-markdown";
 import { Highlight } from "@/lib/markdown/Highlight";
 import { PaperUnderline } from "@/lib/markdown/Underline";
+import { ImageUpload } from "@/lib/markdown/ImageUpload";
 import { saveReadingNotes, updateBookmarkTitle } from "@/lib/actions/bookmarks";
 import { resetSaveIndicator, setSaveIndicator } from "@/lib/save-indicator";
 import { useGlobalHotkeys } from "@/lib/hotkeys";
 import { EditorToolbar } from "@/components/notes/EditorToolbar";
+import { useToast } from "@/components/ui/Toast";
 import type { BookmarkRow } from "@/lib/bookmarks-core";
 
 const AUTOSAVE_DELAY = 800;
@@ -35,6 +38,7 @@ export function ReadingNotesEditor({
   initialNotes: string;
 }) {
   const initialRef = React.useRef(initialNotes);
+  const { toast } = useToast();
   const [editingTitle, setEditingTitle] = React.useState(false);
   const [titleDraft, setTitleDraft] = React.useState(bookmark.title);
 
@@ -49,6 +53,10 @@ export function ReadingNotesEditor({
       Placeholder.configure({ placeholder: "摘录、想法… 用 ==双等号== 标出高亮" }),
       Highlight,
       PaperUnderline,
+      Image.configure({ inline: true }),
+      ImageUpload.configure({
+        onError: (message) => toast({ title: "图片上传失败", description: message, variant: "error" }),
+      }),
       Markdown.configure({ html: false, breaks: false, linkify: false }),
     ],
     content: initialRef.current || "",

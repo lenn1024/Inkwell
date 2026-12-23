@@ -1,3 +1,4 @@
+import type Database from "better-sqlite3";
 import { getDb } from "./db";
 
 /**
@@ -43,10 +44,9 @@ interface PageRow {
   title: string;
 }
 
-export function searchAll(query: string, limit = 24): SearchHit[] {
+export function searchAll(query: string, limit = 24, db: Database.Database = getDb()): SearchHit[] {
   const q = query.trim();
   if (!q) return [];
-  const db = getDb();
 
   const pages: PageRow[] = isShortQuery(q)
     ? (db
