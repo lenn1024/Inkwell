@@ -42,6 +42,9 @@ yarn-error.log*
 # agent 验收过程中的临时探针脚本
 /.verify/
 
+# agent 截图验证产物
+/.shots/
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts
