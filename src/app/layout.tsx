@@ -33,11 +33,11 @@ const notoSerifSC = Noto_Serif_SC({
 
 export const metadata: Metadata = {
   title: {
-    default: "Isle 屿",
-    template: "%s · Isle 屿",
+    default: "墨池 Inkwell",
+    template: "%s · 墨池 Inkwell",
   },
   description: "本地优先的个人生活与信息管理系统",
-  applicationName: "Isle",
+  applicationName: "Inkwell",
 };
 
 /** 首屏防闪烁：绘制前把生效主题落到 <html data-theme>（与 lib/theme.ts 同一套约定） */

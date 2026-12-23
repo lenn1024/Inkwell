@@ -1,4 +1,4 @@
-# Isle 屿
+# 墨池 Inkwell
 
 本地优先的个人记录系统：笔记、任务、收藏稍后读——所有内容都在你自己的磁盘上。
 
@@ -24,7 +24,7 @@ pnpm dev      # 启动，访问 http://127.0.0.1:3000
 powershell -ExecutionPolicy Bypass -File scripts\install-autostart.ps1
 ```
 
-- 注册当前用户的「登录时」计划任务 `Isle 屿 本地服务`，调用 `scripts\start-server.ps1`
+- 注册当前用户的「登录时」计划任务 `墨池 Inkwell 本地服务`，调用 `scripts\start-server.ps1`
 - 启动器先检测 `127.0.0.1:3000` 是否已监听：已在监听则跳过（避免与手动 `pnpm dev/start` 冲突），否则隐藏窗口启动 `next start -p 3000 -H 127.0.0.1`
 - 日志写入 `data\logs\`（`launcher.log` / `server.out.log` / `server.err.log`）
 - 移除自启动：`powershell -ExecutionPolicy Bypass -File scripts\uninstall-autostart.ps1`

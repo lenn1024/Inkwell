@@ -44,7 +44,7 @@ export function GET(): Response {
   return new Response(body, {
     headers: {
       "content-type": "application/zip",
-      "content-disposition": `attachment; filename="isle-backup-${stamp}.zip"`,
+      "content-disposition": `attachment; filename="inkwell-backup-${stamp}.zip"`,
       "cache-control": "no-store",
     },
   });

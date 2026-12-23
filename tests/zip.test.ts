@@ -17,10 +17,10 @@ describe("buildZip / parseZip 往返", () => {
     // 不可压内容（倾向 store）+ 高度可压内容（倾向 deflate）
     const random = Buffer.alloc(2048);
     for (let i = 0; i < random.length; i++) random[i] = (i * 31 + 7) & 0xff;
-    const compressible = Buffer.from("岛屿 ".repeat(500), "utf8");
+    const compressible = Buffer.from("墨池 ".repeat(500), "utf8");
     const entries = [
       { path: "app.db", data: random },
-      { path: "content/notes/首页.md", data: Buffer.from("---\ntitle: 首页\n---\n\n你好，屿。", "utf8") },
+      { path: "content/notes/首页.md", data: Buffer.from("---\ntitle: 首页\n---\n\n你好，墨池。", "utf8") },
       { path: "content/notes/卡片盒.md", data: compressible },
     ];
     const zip = buildZip(entries);
@@ -32,7 +32,7 @@ describe("buildZip / parseZip 往返", () => {
     ]);
     expect(parsed[0].data.equals(random)).toBe(true);
     expect(parsed[2].data.equals(compressible)).toBe(true);
-    expect(parsed[1].data.toString("utf8")).toContain("你好，屿。");
+    expect(parsed[1].data.toString("utf8")).toContain("你好，墨池。");
   });
 
   it("空文件条目往返", () => {

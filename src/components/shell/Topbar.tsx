@@ -22,7 +22,7 @@ export function Topbar({ onOpenPalette }: { onOpenPalette: () => void }) {
       {/* 面包屑 */}
       <nav aria-label="面包屑" className="flex min-w-0 items-center gap-1.5">
         <span aria-hidden className="text-[13px] text-ink-tertiary">
-          Isle
+          Inkwell
         </span>
         <span aria-hidden className="text-ink-tertiary">
           <ChevronRight size={12} strokeWidth={1.5} />

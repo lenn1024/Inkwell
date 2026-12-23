@@ -1,5 +1,5 @@
 /* ============================================================
-   Isle 屿 — Design Tokens (source of truth)
+   墨池 Inkwell — Design Tokens (source of truth)
    双色分区：外壳区(Linear 深色) + 纸面区(暖纸页)
    此文件是设计常量层；Tailwind 语义 token 在 globals.css @theme
    中引用这里的值。修改设计时只改本文件。

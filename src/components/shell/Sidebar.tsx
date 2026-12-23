@@ -26,17 +26,17 @@ export function Sidebar({
       <Link
         href="/notes"
         className="flex h-14 items-center gap-2.5 px-4"
-        title={collapsed ? "Isle 屿" : undefined}
+        title={collapsed ? "墨池 Inkwell" : undefined}
       >
         <span
           aria-hidden
           className="flex size-6 shrink-0 items-center justify-center rounded-chip bg-accent text-[12px] font-semibold text-canvas"
           style={{ color: "#fff" }}
         >
-          屿
+          墨
         </span>
         {!collapsed && (
-          <span className="text-[14px] font-semibold tracking-tight text-ink">Isle 屿</span>
+          <span className="text-[14px] font-semibold tracking-tight text-ink">墨池</span>
         )}
       </Link>
 
