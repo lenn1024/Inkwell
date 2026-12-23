@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Bookmark, Keyboard, ListTodo, NotebookPen, PanelLeft } from "lucide-react";
+import { Bookmark, Keyboard, ListTodo, NotebookPen, PanelLeft, Quote } from "lucide-react";
 import { Sidebar } from "./Sidebar";
 import { Topbar } from "./Topbar";
 import { ShortcutsDialog } from "./ShortcutsDialog";
@@ -69,6 +69,12 @@ export function AppShell({ children, indexCount = 0 }: { children: React.ReactNo
       label: "新建收藏",
       icon: <Bookmark size={16} strokeWidth={1.5} />,
       run: () => router.push("/bookmarks?new=1"),
+    },
+    {
+      id: "new-quote",
+      label: "新建金句",
+      icon: <Quote size={16} strokeWidth={1.5} />,
+      run: () => router.push("/quotes?new=1"),
     },
     {
       id: "toggle-sidebar",

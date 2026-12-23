@@ -2,6 +2,7 @@ import {
   Bookmark,
   ListTodo,
   NotebookPen,
+  Quote,
   Settings,
   type LucideIcon,
 } from "lucide-react";
@@ -25,7 +26,10 @@ export interface NavSection {
 export const NAV_SECTIONS: NavSection[] = [
   {
     title: "记录",
-    items: [{ id: "notes", href: "/notes", label: "笔记", icon: NotebookPen, crumb: "笔记" }],
+    items: [
+      { id: "notes", href: "/notes", label: "笔记", icon: NotebookPen, crumb: "笔记" },
+      { id: "quotes", href: "/quotes", label: "金词金句", icon: Quote, crumb: "金词金句" },
+    ],
   },
   {
     title: "生活",

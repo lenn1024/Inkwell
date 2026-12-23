@@ -11,6 +11,7 @@ export interface DataStats {
     tasksOpen: number;
     tasksDone: number;
     bookmarks: number;
+    quotes: number;
   };
   bytes: { db: number; content: number; uploads: number; total: number };
   mdFiles: number;
@@ -82,6 +83,7 @@ export function getDataStats(): DataStats {
       tasksOpen,
       tasksDone,
       bookmarks: (db.prepare("SELECT COUNT(*) AS n FROM bookmarks").get() as { n: number }).n,
+      quotes: (db.prepare("SELECT COUNT(*) AS n FROM quotes").get() as { n: number }).n,
     },
     bytes: {
       db: dbBytes,

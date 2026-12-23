@@ -11,7 +11,7 @@ import { parseZip } from "@/lib/zip";
 import type { ActionResult } from "./pages";
 
 /** 导入时逐表合并的实体表（schema_meta / FTS 由重建索引处理） */
-const MERGE_TABLES = ["pages", "page_links", "tasks", "bookmarks"] as const;
+const MERGE_TABLES = ["pages", "page_links", "tasks", "bookmarks", "quotes"] as const;
 
 const DB_ENTRY = "app.db";
 const SKIP_ENTRIES = new Set(["app.db-wal", "app.db-shm", ".import-tmp.db"]);

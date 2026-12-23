@@ -1,5 +1,6 @@
 import type Database from "better-sqlite3";
 import { getDb } from "./db";
+import { quoteExcerpt } from "./quotes-core";
 
 /**
  * 全局搜索：FTS5 trigram 全文 + 短查询 LIKE 降级（§6.5）。
@@ -8,7 +9,7 @@ import { getDb } from "./db";
  * 返回扁平命中数组，调用方按 type 分组渲染。
  */
 
-export type SearchHitType = "note" | "task" | "bookmark";
+export type SearchHitType = "note" | "task" | "bookmark" | "quote";
 
 export interface SearchHit {
   id: string;
@@ -82,6 +83,14 @@ export function searchAll(query: string, limit = 24, db: Database.Database = get
     )
     .all(pat, pat, pat, pat) as { id: string; title: string }[];
 
+  const quotes = db
+    .prepare(
+      `SELECT id, text FROM quotes
+       WHERE text LIKE ? ESCAPE '\\' OR source LIKE ? ESCAPE '\\' OR tags LIKE ? ESCAPE '\\'
+       ORDER BY updated_at DESC LIMIT 8`,
+    )
+    .all(pat, pat, pat) as { id: string; text: string }[];
+
   const hits: SearchHit[] = pages.map((r) => ({
     id: r.id,
     type: (r.type as SearchHitType) ?? "note",
@@ -90,5 +99,6 @@ export function searchAll(query: string, limit = 24, db: Database.Database = get
   }));
   for (const t of tasks) hits.push({ id: t.id, type: "task", title: t.title, path: "" });
   for (const b of bookmarks) hits.push({ id: b.id, type: "bookmark", title: b.title, path: "" });
+  for (const q of quotes) hits.push({ id: q.id, type: "quote", title: quoteExcerpt(q.text), path: "" });
   return hits;
 }

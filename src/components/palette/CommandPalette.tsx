@@ -4,7 +4,7 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Command } from "cmdk";
 import * as Dialog from "@radix-ui/react-dialog";
-import { Search, NotebookPen, ListTodo, Bookmark } from "lucide-react";
+import { Search, NotebookPen, ListTodo, Bookmark, Quote } from "lucide-react";
 import { ALL_NAV_ITEMS } from "@/components/shell/nav";
 import { Kbd } from "@/components/ui/Kbd";
 import { searchContent } from "@/lib/actions/search";
@@ -26,12 +26,14 @@ const HIT_ICON = {
   note: NotebookPen,
   task: ListTodo,
   bookmark: Bookmark,
+  quote: Quote,
 } as const;
 
 const HIT_LABEL = {
   note: "笔记",
   task: "任务",
   bookmark: "收藏",
+  quote: "金词金句",
 } as const;
 
 export function CommandPalette({
@@ -140,7 +142,7 @@ export function CommandPalette({
                   composingRef.current = true;
                 }}
                 onCompositionEnd={onCompositionEnd}
-                placeholder="搜索笔记、任务、收藏…"
+                placeholder="搜索笔记、金句、任务、收藏…"
                 className="h-12 w-full bg-transparent text-[15px] text-ink outline-none placeholder:text-ink-tertiary"
               />
               {searching ? (
@@ -200,7 +202,9 @@ export function CommandPalette({
                               ? navigate("/tasks")
                               : hit.type === "bookmark"
                                 ? navigate(`/bookmarks/${hit.id}`)
-                                : navigate(contentHref(hit.path))
+                                : hit.type === "quote"
+                                  ? navigate("/quotes")
+                                  : navigate(contentHref(hit.path))
                           }
                         />
                       ))}
@@ -222,7 +226,7 @@ export function CommandPalette({
 }
 
 function groupByType(hits: SearchHit[]): { type: keyof typeof HIT_LABEL; hits: SearchHit[] }[] {
-  const order: (keyof typeof HIT_LABEL)[] = ["note", "task", "bookmark"];
+  const order: (keyof typeof HIT_LABEL)[] = ["note", "task", "bookmark", "quote"];
   const map = new Map<keyof typeof HIT_LABEL, SearchHit[]>();
   for (const hit of hits) {
     const arr = map.get(hit.type) ?? [];
@@ -271,7 +275,9 @@ function PaletteHitRow({ hit, onSelect }: { hit: SearchHit; onSelect: () => void
     ? hit.path.replace(/\.md$/, "").split("/").filter(Boolean)
     : hit.type === "bookmark"
       ? ["稍后读"]
-      : ["任务"];
+      : hit.type === "quote"
+        ? ["金词金句"]
+        : ["任务"];
   return (
     <Command.Item
       value={`${hit.type}:${hit.title}:${hit.id}`}

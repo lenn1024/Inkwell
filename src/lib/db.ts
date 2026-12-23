@@ -163,6 +163,22 @@ function migrate(db: Database.Database): void {
     db.exec("DROP TABLE IF EXISTS habits");
     db.prepare("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('version', '6')").run();
   }
+  if (current < 7) {
+    // v7：金词金句模块（quotes 表：正文 / 出处 / 标签 / 置顶）。
+    db.exec(/* sql */ `
+      CREATE TABLE IF NOT EXISTS quotes (
+        id TEXT PRIMARY KEY,
+        text TEXT NOT NULL,
+        source TEXT NOT NULL DEFAULT '',
+        tags TEXT NOT NULL DEFAULT '',
+        pinned INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_quotes_pinned ON quotes(pinned);
+    `);
+    db.prepare("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('version', '7')").run();
+  }
 }
 
 /** FTS 同步：delete + insert（普通 FTS5 表，自带内容副本） */

@@ -68,6 +68,11 @@ function makeDb(): Database.Database {
       id TEXT PRIMARY KEY, title TEXT, url TEXT, tags TEXT, reading_notes TEXT,
       status TEXT NOT NULL DEFAULT 'inbox'
     );
+    CREATE TABLE quotes (
+      id TEXT PRIMARY KEY, text TEXT NOT NULL, source TEXT NOT NULL DEFAULT '',
+      tags TEXT NOT NULL DEFAULT '', pinned INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+    );
   `);
   const addPage = (
     id: string,
@@ -98,6 +103,9 @@ function makeDb(): Database.Database {
   db.prepare(
     "INSERT INTO bookmarks(id, title, url, tags, reading_notes, status) VALUES (?, ?, ?, ?, ?, 'inbox')",
   ).run("b1", "咖啡冲煮指南", "https://example.com/coffee", "咖啡", "手冲");
+  db.prepare(
+    "INSERT INTO quotes(id, text, source, tags, pinned, created_at, updated_at) VALUES (?, ?, ?, ?, 0, ?, ?)",
+  ).run("q1", "生活不是等待风暴过去，而是学会在雨中起舞。", "某书", "生活", "2026-12-23 00:43", "2026-12-23 00:43");
   return db;
 }
 
@@ -129,13 +137,23 @@ describe("searchAll（内存库集成）", () => {
     for (const h of hits) {
       expect(typeof h.id).toBe("string");
       expect(h.id.length).toBeGreaterThan(0);
-      // task 与 bookmark 来自 SQLite 表，无 md 路径；其余命中应带 .md 路径
-      if (h.type !== "task" && h.type !== "bookmark") {
+      // task / bookmark / quote 来自 SQLite 表，无 md 路径；其余命中应带 .md 路径
+      if (h.type !== "task" && h.type !== "bookmark" && h.type !== "quote") {
         expect(h.path.endsWith(".md")).toBe(true);
       }
     }
     expect(hits.some((h) => h.type === "bookmark")).toBe(true);
     expect(hits.some((h) => h.type === "task")).toBe(true);
+  });
+
+  it("金句命中带类型与摘要（无文件路径）", () => {
+    const db = makeDb();
+    const hits = searchAll("风暴", 24, db);
+    const hit = hits.find((h) => h.type === "quote");
+    expect(hit).toBeTruthy();
+    expect(hit?.id).toBe("q1");
+    expect(hit?.path).toBe("");
+    expect(hit?.title).toContain("生活不是等待风暴过去");
   });
 
   it("不存在的词无命中", () => {
