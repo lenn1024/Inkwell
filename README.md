@@ -16,6 +16,19 @@ pnpm dev      # 启动，访问 http://127.0.0.1:3000
 
 生产构建：`pnpm build && pnpm start`。
 
+## 开机自启动（Windows）
+
+登录后自动启动本地服务（无需管理员权限）：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\install-autostart.ps1
+```
+
+- 注册当前用户的「登录时」计划任务 `Isle 屿 本地服务`，调用 `scripts\start-server.ps1`
+- 启动器先检测 `127.0.0.1:3000` 是否已监听：已在监听则跳过（避免与手动 `pnpm dev/start` 冲突），否则隐藏窗口启动 `next start -p 3000 -H 127.0.0.1`
+- 日志写入 `data\logs\`（`launcher.log` / `server.out.log` / `server.err.log`）
+- 移除自启动：`powershell -ExecutionPolicy Bypass -File scripts\uninstall-autostart.ps1`
+
 ## 功能
 
 | 模块 | 说明 |
