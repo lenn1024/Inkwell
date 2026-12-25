@@ -20,8 +20,10 @@ import {
   Highlighter,
   ImagePlus,
   Loader2,
+  CalendarDays,
 } from "lucide-react";
 import { uploadImage } from "@/lib/image-upload";
+import { insertDateText, todayStr } from "@/lib/dates";
 import { useToast } from "@/components/ui/Toast";
 
 /**
@@ -39,6 +41,8 @@ export function EditorToolbar({ editor }: { editor: Editor | null }) {
   const [linkDraft, setLinkDraft] = React.useState("");
   const [uploading, setUploading] = React.useState(false);
   const imageInputRef = React.useRef<HTMLInputElement>(null);
+  const [dateEditing, setDateEditing] = React.useState(false);
+  const [dateDraft, setDateDraft] = React.useState(() => todayStr());
 
   // 事务驱动重渲：光标/格式/撤销栈任何变化都刷新按钮态
   const [, bump] = React.useReducer((x: number) => x + 1, 0);
@@ -58,6 +62,7 @@ export function EditorToolbar({ editor }: { editor: Editor | null }) {
 
   function toggleLink() {
     if (!editor) return;
+    setDateEditing(false);
     if (editor.isActive("link")) {
       editor.chain().focus().unsetLink().run();
       return;
@@ -97,6 +102,21 @@ export function EditorToolbar({ editor }: { editor: Editor | null }) {
     } finally {
       setUploading(false);
     }
+  }
+
+  function toggleDate() {
+    if (!editor) return;
+    setLinkEditing(false);
+    setDateEditing((v) => {
+      if (!v) setDateDraft(todayStr());
+      return !v;
+    });
+  }
+
+  function applyDate() {
+    if (!editor || !dateDraft) return;
+    editor.chain().focus().insertContent(insertDateText(dateDraft)).run();
+    setDateEditing(false);
   }
 
   if (!editor) return null;
@@ -168,6 +188,9 @@ export function EditorToolbar({ editor }: { editor: Editor | null }) {
         className="hidden"
         onChange={onImagePicked}
       />
+      <ToolbarButton label={dateEditing ? "选择日期…" : "插入日期"} active={dateEditing} onClick={toggleDate}>
+        <CalendarDays size={14} strokeWidth={1.75} />
+      </ToolbarButton>
 
       <ToolbarDivider />
 
@@ -230,6 +253,38 @@ export function EditorToolbar({ editor }: { editor: Editor | null }) {
             className="flex h-6 items-center rounded-chip bg-paper-accent px-2 text-[12px] font-medium text-white"
           >
             应用
+          </button>
+        </span>
+      )}
+
+      {dateEditing && (
+        <span className="ml-1 flex h-7 items-center gap-1.5 rounded-btn bg-paper-tint px-1.5">
+          <input
+            autoFocus
+            type="date"
+            value={dateDraft}
+            onChange={(e) => setDateDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                applyDate();
+              } else if (e.key === "Escape") {
+                e.preventDefault();
+                setDateEditing(false);
+                editor.commands.focus();
+              }
+            }}
+            aria-label="选择要插入的日期"
+            onMouseDown={(e) => e.stopPropagation()}
+            className="h-6 rounded-chip border border-paper-hairline bg-paper-bg px-2 font-mono text-[12px] text-paper-ink outline-none focus:border-paper-accent"
+          />
+          <button
+            type="button"
+            onMouseDown={(e) => e.stopPropagation()}
+            onClick={applyDate}
+            className="flex h-6 items-center rounded-chip bg-paper-accent px-2 text-[12px] font-medium text-white"
+          >
+            插入
           </button>
         </span>
       )}
