@@ -4,7 +4,7 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Command } from "cmdk";
 import * as Dialog from "@radix-ui/react-dialog";
-import { Search, NotebookPen, ListTodo, Bookmark, Quote } from "lucide-react";
+import { Search, NotebookPen, ListTodo, Bookmark, Quote, FolderGit2, Images, Loader2 } from "lucide-react";
 import { ALL_NAV_ITEMS } from "@/components/shell/nav";
 import { Kbd } from "@/components/ui/Kbd";
 import { searchContent } from "@/lib/actions/search";
@@ -19,7 +19,6 @@ export interface PaletteAction {
   run: () => void;
 }
 
-/** 150ms 去抖：输入即查（§6.5），IME 组合期不查询 */
 const SEARCH_DEBOUNCE = 150;
 
 const HIT_ICON = {
@@ -27,6 +26,8 @@ const HIT_ICON = {
   task: ListTodo,
   bookmark: Bookmark,
   quote: Quote,
+  project: FolderGit2,
+  gallery: Images,
 } as const;
 
 const HIT_LABEL = {
@@ -34,6 +35,8 @@ const HIT_LABEL = {
   task: "任务",
   bookmark: "收藏",
   quote: "金词金句",
+  project: "开源项目",
+  gallery: "画廊",
 } as const;
 
 export function CommandPalette({
@@ -53,7 +56,6 @@ export function CommandPalette({
   const composingRef = React.useRef(false);
   const lastQueryRef = React.useRef("");
 
-  // 打开时清空上次的查询
   React.useEffect(() => {
     if (open) {
       setQuery("");
@@ -62,7 +64,6 @@ export function CommandPalette({
     }
   }, [open]);
 
-  // 关闭后丢弃挂起的请求
   React.useEffect(() => () => window.clearTimeout(timerRef.current), []);
 
   function navigate(href: string) {
@@ -80,7 +81,6 @@ export function CommandPalette({
     setSearching(true);
     void searchContent(trimmed)
       .then((result) => {
-        // 迟到结果丢弃（用户已改词）
         if (lastQueryRef.current === trimmed) {
           setHits(result);
           setSearching(false);
@@ -95,21 +95,18 @@ export function CommandPalette({
     setQuery(value);
     lastQueryRef.current = value;
     window.clearTimeout(timerRef.current);
-    // IME 组合期间不查询（keyup 后的最终文本会在 compositionend 后的下一次 change 里触发）
     if (composingRef.current) return;
     timerRef.current = window.setTimeout(() => runSearch(value), SEARCH_DEBOUNCE);
   }
 
   function onCompositionEnd() {
     composingRef.current = false;
-    // 组合结束：立即对最终文本补一次查询
     window.clearTimeout(timerRef.current);
     timerRef.current = window.setTimeout(() => runSearch(query), 0);
   }
 
   const hasQuery = query.trim().length > 0;
   const grouped = React.useMemo(() => groupByType(hits), [hits]);
-  // 有查询时，操作仍按子串过滤显示在顶部（内容命中之外保留命令入口）
   const visibleActions = React.useMemo(
     () => (hasQuery ? actions.filter((a) => a.label.toLowerCase().includes(query.trim().toLowerCase())) : actions),
     [actions, hasQuery, query],
@@ -118,22 +115,27 @@ export function CommandPalette({
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 animate-fade-in bg-[rgba(2,3,5,0.55)]" />
+        <Dialog.Overlay className="fixed inset-0 z-50 animate-fade-in bg-black/55 backdrop-blur-[3px]" />
         <Dialog.Content
-          aria-label="全局搜索"
+          aria-label="全局搜索与命令面板"
           onOpenAutoFocus={(e) => {
             e.preventDefault();
             const input = document.querySelector<HTMLInputElement>("[cmdk-input]");
             input?.focus();
           }}
-          className="fixed top-[18vh] left-1/2 z-50 w-[min(640px,calc(100vw-32px))] -translate-x-1/2 animate-panel-in rounded-card border border-hairline bg-surface-3 outline-none"
+          className="fixed top-[15vh] left-1/2 z-50 w-[min(620px,calc(100vw-28px))] -translate-x-1/2 animate-panel-in overflow-hidden rounded-card border border-hairline-strong bg-surface-3 outline-none"
           style={{
             boxShadow: "var(--tl-shadow-overlay), inset 0 1px 0 var(--tl-overlay-highlight)",
           }}
         >
+          <Dialog.Title className="sr-only">全局搜索与命令面板</Dialog.Title>
           <Command label="全局搜索" className="flex flex-col" shouldFilter={!hasQuery}>
-            <div className="flex items-center gap-2.5 border-b border-hairline px-4">
-              <Search size={15} strokeWidth={1.5} className="shrink-0 text-ink-tertiary" />
+            <div className="flex items-center gap-3 border-b border-hairline px-4">
+              {searching ? (
+                <Loader2 size={16} strokeWidth={1.75} className="shrink-0 animate-spin text-accent" />
+              ) : (
+                <Search size={16} strokeWidth={1.75} className="shrink-0 text-ink-tertiary" />
+              )}
               <Command.Input
                 autoFocus
                 value={query}
@@ -142,23 +144,19 @@ export function CommandPalette({
                   composingRef.current = true;
                 }}
                 onCompositionEnd={onCompositionEnd}
-                placeholder="搜索笔记、金句、任务、收藏…"
-                className="h-12 w-full bg-transparent text-[15px] text-ink outline-none placeholder:text-ink-tertiary"
+                placeholder="搜索笔记、画廊、开源项目、金句、任务、收藏…"
+                className="h-13 w-full bg-transparent text-[15px] text-ink outline-none placeholder:text-ink-tertiary"
               />
-              {searching ? (
-                <span className="shrink-0 text-[11px] text-ink-tertiary">搜索中…</span>
-              ) : (
-                <Kbd>Esc</Kbd>
-              )}
+              <Kbd>Esc</Kbd>
             </div>
 
-            <Command.List className="max-h-[min(420px,60vh)] overflow-y-auto overscroll-contain p-2">
-              <Command.Empty className="py-8 text-center text-sm text-ink-subtle">
+            <Command.List className="max-h-[min(420px,56vh)] overflow-y-auto overscroll-contain p-2">
+              <Command.Empty className="py-10 text-center text-sm text-ink-subtle">
                 {hasQuery ? "没有匹配的结果" : "输入关键词开始搜索"}
               </Command.Empty>
 
               {visibleActions.length > 0 && (
-                <Command.Group heading={hasQuery ? "操作" : "操作"}>
+                <Command.Group heading="快速操作">
                   {visibleActions.map((action) => (
                     <PaletteRow
                       key={action.id}
@@ -176,13 +174,13 @@ export function CommandPalette({
               )}
 
               {!hasQuery && (
-                <Command.Group heading="页面">
+                <Command.Group heading="前往">
                   {ALL_NAV_ITEMS.map((item) => (
                     <PaletteRow
                       key={item.id}
                       value={`nav:${item.id}`}
                       label={item.label}
-                      icon={<item.icon size={16} strokeWidth={1.5} />}
+                      icon={<item.icon size={16} strokeWidth={1.6} />}
                       onSelect={() => navigate(item.href)}
                     />
                   ))}
@@ -204,20 +202,37 @@ export function CommandPalette({
                                 ? navigate(`/bookmarks/${hit.id}`)
                                 : hit.type === "quote"
                                   ? navigate("/quotes")
-                                  : navigate(contentHref(hit.path))
+                                  : hit.type === "project"
+                                    ? navigate(`/projects/${hit.id}`)
+                                    : hit.type === "gallery"
+                                      ? navigate(`/gallery?open=${encodeURIComponent(hit.id)}`)
+                                      : navigate(contentHref(hit.path))
                           }
                         />
                       ))}
                     </Command.Group>
                   ))}
                   {hits.length === 0 && !searching && (
-                    <p className="py-4 text-center text-[13px] text-ink-subtle">
-                      没有内容命中 · 尝试其他关键词
+                    <p className="py-6 text-center text-[13px] text-ink-subtle">
+                      没有内容命中，试试换个关键词
                     </p>
                   )}
                 </>
               )}
             </Command.List>
+
+            <div className="flex items-center justify-between border-t border-hairline bg-surface-2/60 px-4 py-2 text-[11px] text-ink-tertiary">
+              <div className="flex items-center gap-3">
+                <span className="flex items-center gap-1">
+                  <Kbd>↑</Kbd>
+                  <Kbd>↓</Kbd> 选择
+                </span>
+                <span className="flex items-center gap-1">
+                  <Kbd>↵</Kbd> 打开
+                </span>
+              </div>
+              <span>全文即时检索</span>
+            </div>
           </Command>
         </Dialog.Content>
       </Dialog.Portal>
@@ -226,7 +241,7 @@ export function CommandPalette({
 }
 
 function groupByType(hits: SearchHit[]): { type: keyof typeof HIT_LABEL; hits: SearchHit[] }[] {
-  const order: (keyof typeof HIT_LABEL)[] = ["note", "task", "bookmark", "quote"];
+  const order: (keyof typeof HIT_LABEL)[] = ["note", "gallery", "project", "task", "bookmark", "quote"];
   const map = new Map<keyof typeof HIT_LABEL, SearchHit[]>();
   for (const hit of hits) {
     const arr = map.get(hit.type) ?? [];
@@ -253,7 +268,7 @@ function PaletteRow({
     <Command.Item
       value={value}
       onSelect={onSelect}
-      className="flex h-11 items-center gap-2.5 rounded-btn px-2 text-sm text-ink-muted outline-none transition-colors duration-100 data-[selected=true]:bg-surface-4 data-[selected=true]:text-ink"
+      className="flex h-10 cursor-pointer items-center gap-2.5 rounded-btn px-2.5 text-[13.5px] text-ink-muted outline-none transition-colors duration-100 data-[selected=true]:bg-surface-4 data-[selected=true]:text-ink"
     >
       <span className="shrink-0 text-ink-tertiary [&>svg]:size-4">{icon}</span>
       <span className="flex-1 truncate">{label}</span>
@@ -268,7 +283,6 @@ function PaletteRow({
   );
 }
 
-/** 内容命中行：标题 + 路径面包屑 */
 function PaletteHitRow({ hit, onSelect }: { hit: SearchHit; onSelect: () => void }) {
   const Icon = HIT_ICON[hit.type];
   const crumbs = hit.path
@@ -277,21 +291,25 @@ function PaletteHitRow({ hit, onSelect }: { hit: SearchHit; onSelect: () => void
       ? ["稍后读"]
       : hit.type === "quote"
         ? ["金词金句"]
-        : ["任务"];
+        : hit.type === "project"
+          ? ["开源项目"]
+          : hit.type === "gallery"
+            ? ["画廊"]
+            : ["任务"];
   return (
     <Command.Item
       value={`${hit.type}:${hit.title}:${hit.id}`}
       onSelect={onSelect}
-      className="flex h-11 items-center gap-2.5 rounded-btn px-2 outline-none transition-colors duration-100 data-[selected=true]:bg-surface-4"
+      className="flex h-11 cursor-pointer items-center gap-2.5 rounded-btn px-2.5 outline-none transition-colors duration-100 data-[selected=true]:bg-surface-4"
     >
-      <span className="shrink-0 text-ink-tertiary [&>svg]:size-4">
-        <Icon size={16} strokeWidth={1.5} />
+      <span className="shrink-0 text-accent/80 [&>svg]:size-4">
+        <Icon size={16} strokeWidth={1.6} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm text-ink">{hit.title}</span>
-        <span className="block truncate text-xs text-ink-subtle">{crumbs.join(" / ")}</span>
+        <span className="block truncate text-[13.5px] font-medium text-ink">{hit.title}</span>
+        <span className="block truncate text-[11.5px] text-ink-subtle">{crumbs.join(" / ")}</span>
       </span>
-      <span className="shrink-0 text-[11px] uppercase tracking-[0.4px] text-ink-tertiary">
+      <span className="shrink-0 rounded-chip bg-surface-2 px-1.5 py-0.5 text-[10.5px] text-ink-tertiary">
         {HIT_LABEL[hit.type]}
       </span>
     </Command.Item>

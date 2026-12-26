@@ -8,6 +8,7 @@ import TaskList from "@tiptap/extension-task-list";
 import TaskItem from "@tiptap/extension-task-item";
 import Image from "@tiptap/extension-image";
 import { Markdown } from "tiptap-markdown";
+import { ExternalLink } from "lucide-react";
 import { Highlight } from "@/lib/markdown/Highlight";
 import { PaperUnderline } from "@/lib/markdown/Underline";
 import { ImageUpload } from "@/lib/markdown/ImageUpload";
@@ -16,20 +17,15 @@ import { resetSaveIndicator, setSaveIndicator } from "@/lib/save-indicator";
 import { useGlobalHotkeys } from "@/lib/hotkeys";
 import { EditorToolbar } from "@/components/notes/EditorToolbar";
 import { useToast } from "@/components/ui/Toast";
-import type { BookmarkRow } from "@/lib/bookmarks-core";
+import { hostOf, type BookmarkRow } from "@/lib/bookmarks-core";
 
 const AUTOSAVE_DELAY = 800;
 
-/** tiptap-markdown 的 storage 类型未公开导出，运行时取 getMarkdown */
 function getMarkdown(editor: Editor): string | null {
   const md = (editor.storage as unknown as Record<string, { getMarkdown?: () => string }>).markdown;
   return typeof md?.getMarkdown === "function" ? md.getMarkdown() : null;
 }
 
-/**
- * 阅读笔记编辑器（§6.4）：纸面 + ==高亮== mark。
- * 复用 PageEditor 的 autosave 模式（去抖 800ms + blur 立即 + ⌘S）。
- */
 export function ReadingNotesEditor({
   bookmark,
   initialNotes,
@@ -39,7 +35,6 @@ export function ReadingNotesEditor({
 }) {
   const initialRef = React.useRef(initialNotes);
   const { toast } = useToast();
-  const [editingTitle, setEditingTitle] = React.useState(false);
   const [titleDraft, setTitleDraft] = React.useState(bookmark.title);
 
   React.useEffect(() => resetSaveIndicator, []);
@@ -65,7 +60,6 @@ export function ReadingNotesEditor({
     },
   });
 
-  // ⌘S 立即保存
   const saveNowRef = React.useRef<() => void>(() => {});
   useGlobalHotkeys([{ combo: "mod+s", inEditor: true, handler: () => saveNowRef.current() }]);
 
@@ -114,7 +108,6 @@ export function ReadingNotesEditor({
   }, [editor, bookmark.id]);
 
   async function saveTitle() {
-    setEditingTitle(false);
     const title = titleDraft.trim();
     if (!title || title === bookmark.title) {
       setTitleDraft(bookmark.title);
@@ -124,50 +117,43 @@ export function ReadingNotesEditor({
   }
 
   return (
-    <div className="w-full pb-8">
-      <div className="paper-sheet relative rounded-paper border border-paper-hairline-strong bg-paper-bg px-8 py-12 shadow-paper md:px-16 md:py-14">
-        {/* 标题（可改） + 来源外链 */}
-        {editingTitle ? (
-          <input
-            autoFocus
-            type="text"
-            value={titleDraft}
-            onChange={(e) => setTitleDraft(e.target.value)}
-            onBlur={saveTitle}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") e.currentTarget.blur();
-              if (e.key === "Escape") {
-                setTitleDraft(bookmark.title);
-                setEditingTitle(false);
-              }
-            }}
-            className="paper-doc-title w-full border-b border-paper-hairline bg-transparent outline-none"
-          />
-        ) : (
-          <button
-            type="button"
-            onClick={() => setEditingTitle(true)}
-            title="编辑标题"
-            className="paper-doc-title block w-full text-left"
+    <div className="w-full pb-10">
+      <article className="paper-sheet relative rounded-paper border border-paper-hairline-strong/80 bg-paper-bg px-6 py-10 shadow-paper sm:px-12 sm:py-12">
+        <input
+          type="text"
+          value={titleDraft}
+          onChange={(e) => setTitleDraft(e.target.value)}
+          onBlur={() => void saveTitle()}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              e.currentTarget.blur();
+            } else if (e.key === "Escape") {
+              setTitleDraft(bookmark.title);
+              e.currentTarget.blur();
+            }
+          }}
+          aria-label="收藏标题"
+          className="paper-title-input"
+        />
+
+        <div className="mb-6 flex flex-wrap items-center gap-2 text-[12px] text-paper-ink-muted">
+          <a
+            href={bookmark.url}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 rounded-chip bg-paper-tint px-2 py-0.5 font-mono text-[11.5px] text-paper-accent transition-colors hover:bg-paper-hairline"
           >
-            {bookmark.title}
-          </button>
-        )}
+            {hostOf(bookmark.url)}
+            <ExternalLink size={11} />
+          </a>
+          <span aria-hidden>·</span>
+          <span>{bookmark.created_at.split(" ")[0]} 收藏</span>
+        </div>
+
         <EditorToolbar editor={editor} />
         <EditorContent editor={editor} />
-      </div>
-      <footer className="mt-4 flex items-center gap-3 text-xs text-ink-subtle">
-        <span>{bookmark.created_at.split(" ")[0]} 收藏</span>
-        <span aria-hidden>·</span>
-        <a
-          href={bookmark.url}
-          target="_blank"
-          rel="noreferrer"
-          className="truncate underline-offset-2 hover:text-ink hover:underline"
-        >
-          原文链接
-        </a>
-      </footer>
+      </article>
     </div>
   );
 }

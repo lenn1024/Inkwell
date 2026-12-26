@@ -9,7 +9,7 @@ import { quoteExcerpt } from "./quotes-core";
  * 返回扁平命中数组，调用方按 type 分组渲染。
  */
 
-export type SearchHitType = "note" | "task" | "bookmark" | "quote";
+export type SearchHitType = "note" | "task" | "bookmark" | "quote" | "project" | "gallery";
 
 export interface SearchHit {
   id: string;
@@ -91,6 +91,22 @@ export function searchAll(query: string, limit = 24, db: Database.Database = get
     )
     .all(pat, pat, pat) as { id: string; text: string }[];
 
+  const projects = db
+    .prepare(
+      `SELECT id, name FROM projects
+       WHERE status != 'archived' AND (name LIKE ? ESCAPE '\\' OR repo_url LIKE ? ESCAPE '\\' OR description LIKE ? ESCAPE '\\' OR language LIKE ? ESCAPE '\\' OR tags LIKE ? ESCAPE '\\' OR notes LIKE ? ESCAPE '\\')
+       ORDER BY pinned DESC, updated_at DESC LIMIT 8`,
+    )
+    .all(pat, pat, pat, pat, pat, pat) as { id: string; name: string }[];
+
+  const gallery = db
+    .prepare(
+      `SELECT id, title FROM gallery_images
+       WHERE title LIKE ? ESCAPE '\\' OR tags LIKE ? ESCAPE '\\' OR notes LIKE ? ESCAPE '\\' OR source_url LIKE ? ESCAPE '\\'
+       ORDER BY favorite DESC, created_at DESC LIMIT 8`,
+    )
+    .all(pat, pat, pat, pat) as { id: string; title: string }[];
+
   const hits: SearchHit[] = pages.map((r) => ({
     id: r.id,
     type: (r.type as SearchHitType) ?? "note",
@@ -100,5 +116,7 @@ export function searchAll(query: string, limit = 24, db: Database.Database = get
   for (const t of tasks) hits.push({ id: t.id, type: "task", title: t.title, path: "" });
   for (const b of bookmarks) hits.push({ id: b.id, type: "bookmark", title: b.title, path: "" });
   for (const q of quotes) hits.push({ id: q.id, type: "quote", title: quoteExcerpt(q.text), path: "" });
+  for (const p of projects) hits.push({ id: p.id, type: "project", title: p.name, path: "" });
+  for (const g of gallery) hits.push({ id: g.id, type: "gallery", title: g.title, path: "" });
   return hits;
 }

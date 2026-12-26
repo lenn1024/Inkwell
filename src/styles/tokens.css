@@ -1,119 +1,124 @@
 /* ============================================================
    墨池 Inkwell — Design Tokens (source of truth)
-   双色分区：外壳区(Linear 深色) + 纸面区(暖纸页)
+   「静谧的现代书房」双色分区：温润外壳区 + 细腻宣纸面
    此文件是设计常量层；Tailwind 语义 token 在 globals.css @theme
    中引用这里的值。修改设计时只改本文件。
    ============================================================ */
 
 :root {
-  /* ---------- 外壳区 Shell (Linear-derived) ---------- */
-  /* 表面阶梯（严禁用投影替代层级） */
-  --tl-canvas: #010102; /* 应用画布，严禁纯黑 */
-  --tl-surface: #0f1011; /* 侧栏 */
-  --tl-surface-2: #141516; /* 列表 / 次级面板 */
-  --tl-surface-3: #18191a; /* 弹层 / 命令面板 */
-  --tl-surface-4: #191a1b; /* 悬停态 / 激活行 */
-  --tl-sidebar-bg: var(--tl-surface); /* 侧栏底：默认随 surface，樱花粉覆写与主区同色 */
+  /* ---------- 外壳区 Shell (Obsidian Graphite) ---------- */
+  --tl-canvas: #0b0c10; /* 温润石墨画布，告别死黑 */
+  --tl-surface: #12141a; /* 侧栏 / 卡片主面 */
+  --tl-surface-2: #181b22; /* 次级面 / 输入底 / 悬停 */
+  --tl-surface-3: #1e222b; /* 弹层 / 命令面板 / 浮层 */
+  --tl-surface-4: #252a35; /* 激活态 / 选中行 */
+  --tl-sidebar-bg: #0f1116; /* 侧栏独立微暗层，拉出空间纵深 */
 
-  /* 发丝线 */
-  --tl-hairline: #23252a;
-  --tl-hairline-strong: #34343a;
-  --tl-hairline-bright: #3e3e44;
+  /* 顶部极轻氛围光（书房台灯感） */
+  --tl-ambient-glow: radial-gradient(64% 44% at 50% 0%, rgba(108, 121, 224, 0.075), transparent 72%);
+
+  /* 半透明发丝线：自然融入任何表面阶梯 */
+  --tl-hairline: rgba(255, 255, 255, 0.075);
+  --tl-hairline-strong: rgba(255, 255, 255, 0.13);
+  --tl-hairline-bright: rgba(255, 255, 255, 0.22);
 
   /* 文字阶梯 */
-  --tl-ink: #f7f8f8; /* 主文字 */
-  --tl-ink-muted: #d0d6e0; /* 次文字 */
-  --tl-ink-subtle: #8a8f98; /* 弱文字 / 图标默认 */
-  --tl-ink-tertiary: #62666d; /* 占位 / 辅助 */
+  --tl-ink: #f4f5f7; /* 主文字 */
+  --tl-ink-muted: #cfd4de; /* 次文字 */
+  --tl-ink-subtle: #8d93a1; /* 弱文字 / 图标默认 */
+  --tl-ink-tertiary: #616775; /* 占位 / 辅助 */
 
-  /* 强调色（全系统唯一彩色：品牌 / CTA / focus / 链接 / 选中） */
-  --tl-accent: #5e6ad2;
-  --tl-accent-hover: #828fff;
-  --tl-focus: #5e69d1;
+  /* 强调色（品牌 / CTA / focus / 选中） */
+  --tl-accent: #6875e2;
+  --tl-accent-hover: #7c88ef;
+  --tl-focus: #6875e2;
 
-  /* 语义色（仅状态语境，绝不做装饰） */
-  --tl-success: #27a644;
-  --tl-warning: #e8a33d;
-  --tl-error: #eb5757;
+  /* 语义色（仅状态语境） */
+  --tl-success: #2cb652;
+  --tl-warning: #eca843;
+  --tl-error: #ef5e5e;
 
   /* 优先级色点 */
-  --tl-urgent: #eb5757;
-  --tl-high: #e8a33d;
-  --tl-medium: #8a8f98;
-  --tl-low: #62666d;
+  --tl-urgent: #ef5e5e;
+  --tl-high: #eca843;
+  --tl-medium: #8d93a1;
+  --tl-low: #616775;
 
-  /* 浮层顶缘高光（弹层质感，勿滥用） */
-  --tl-overlay-highlight: rgba(255, 255, 255, 0.06);
+  /* 浮层顶缘高光 */
+  --tl-overlay-highlight: rgba(255, 255, 255, 0.07);
+  --tl-card-shadow: 0 1px 2px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.03);
 
-  /* ---------- 纸面区 Paper (Notion-derived) ---------- */
-  --tl-paper-bg: #faf9f5; /* 纸页底，非纯白 */
-  --tl-paper-card: #ffffff; /* 纸上卡片 */
-  --tl-paper-tint: #f3f0e9; /* 纸上嵌套底 */
-  --tl-paper-hairline: #e8e5df;
-  --tl-paper-hairline-strong: #c8c4be;
-  --tl-paper-ink: #191817; /* 纸面标题 */
-  --tl-paper-body: #32302b; /* 纸面正文 */
-  --tl-paper-ink-muted: #6f6c66;
-  --tl-paper-ink-subtle: #9b978e;
-  --tl-paper-accent: #4f59b8; /* 纸上链接/选中，薰衣草的纸上态 */
-  --tl-paper-selection: #e6e0f5;
-  --tl-paper-highlight: #f2e2a0; /* ==高亮== 标记 */
+  /* ---------- 纸面区 Paper (Warm Rice Paper) ---------- */
+  --tl-paper-bg: #faf8f3; /* 温润宣纸底 */
+  --tl-paper-card: #ffffff; /* 纸上浮层 */
+  --tl-paper-tint: #f2efe7; /* 纸上嵌套底 */
+  --tl-paper-hairline: #e6e2d9;
+  --tl-paper-hairline-strong: #cec8bc;
+  --tl-paper-ink: #1a1917; /* 纸面标题 */
+  --tl-paper-body: #32302a; /* 纸面正文 */
+  --tl-paper-ink-muted: #6e6a61;
+  --tl-paper-ink-subtle: #979287;
+  --tl-paper-accent: #4e59bc; /* 纸上链接/选中 */
+  --tl-paper-selection: #e5e0f7;
+  --tl-paper-highlight: #f5e5a3; /* ==高亮== 标记 */
 
   /* ---------- 圆角 ---------- */
-  --tl-radius-btn: 8px; /* 按钮：矩形，禁 pill */
-  --tl-radius-card: 12px; /* 卡片 */
-  --tl-radius-paper: 16px; /* 纸页 */
-  --tl-radius-chip: 6px; /* chip / 标签 */
-  --tl-radius-kbd: 4px; /* 键位提示 */
-  --tl-radius-pill: 9999px; /* 仅状态徽标 */
+  --tl-radius-btn: 9px;
+  --tl-radius-card: 14px;
+  --tl-radius-panel: 14px;
+  --tl-radius-paper: 18px;
+  --tl-radius-chip: 7px;
+  --tl-radius-kbd: 5px;
+  --tl-radius-pill: 9999px;
 
-  /* ---------- 投影（全系统仅三处：纸页 / 命令面板 / 弹层） ---------- */
-  --tl-shadow-paper: 0 32px 64px -24px rgba(0, 0, 0, 0.6);
-  --tl-shadow-overlay: 0 16px 40px -12px rgba(0, 0, 0, 0.55);
-  --tl-shadow-toast: 0 12px 32px -12px rgba(0, 0, 0, 0.5);
+  /* ---------- 投影 ---------- */
+  --tl-shadow-paper: 0 28px 60px -20px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.06);
+  --tl-shadow-toolbar: 0 8px 24px -8px rgba(25, 24, 23, 0.14), 0 1px 3px rgba(25, 24, 23, 0.06);
+  --tl-shadow-overlay: 0 24px 56px -12px rgba(0, 0, 0, 0.62);
+  --tl-shadow-toast: 0 14px 36px -10px rgba(0, 0, 0, 0.52);
 
   /* ---------- 动效 ---------- */
-  --tl-ease: cubic-bezier(0.25, 1, 0.25, 1);
-  --tl-dur-fast: 150ms;
-  --tl-dur-base: 200ms;
+  --tl-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --tl-dur-fast: 140ms;
+  --tl-dur-base: 210ms;
 
   /* ---------- 布局常量 ---------- */
-  --tl-sidebar-w: 240px;
-  --tl-sidebar-w-collapsed: 56px;
-  --tl-topbar-h: 48px;
-  --tl-paper-max-w: 672px; /* 纸面栏宽上限 */
+  --tl-sidebar-w: 236px;
+  --tl-sidebar-w-collapsed: 60px;
+  --tl-topbar-h: 52px;
+  --tl-paper-max-w: 688px;
   --tl-paper-pad-x: 64px;
   --tl-paper-pad-y: 56px;
 
-  /* 深色滚动条悬停（浅色主题在下方覆写） */
-  --tl-scrollbar-hover: #52525a;
+  /* 滚动条悬停 */
+  --tl-scrollbar-hover: rgba(255, 255, 255, 0.28);
 }
 
 /* ============================================================
-   浅色主题：只覆写外壳区与投影/滚动条；纸面区本就是暖纸，
-   双主题共用。html[data-theme="light"] 比 :root 高一档
-   特异度，放在其后保证覆盖。切换逻辑见 lib/theme.ts。
+   浅色主题 Light：暖宣纸灰 + 纯净白卡
    ============================================================ */
 html[data-theme="light"] {
-  /* 外壳区 Shell（暖灰，与纸面 #faf9f5 同族） */
-  --tl-canvas: #f4f3f0;
-  --tl-surface: #fbfaf8;
-  --tl-surface-2: #f0efec;
+  --tl-canvas: #f4f3ef;
+  --tl-surface: #ffffff;
+  --tl-surface-2: #efeee9;
   --tl-surface-3: #ffffff;
-  --tl-surface-4: #e9e8e4;
+  --tl-surface-4: #e7e5de;
+  --tl-sidebar-bg: #faf9f6;
 
-  --tl-hairline: #e0ded8;
-  --tl-hairline-strong: #c9c6bd;
-  --tl-hairline-bright: #a8a49a;
+  --tl-ambient-glow: radial-gradient(64% 44% at 50% 0%, rgba(94, 106, 210, 0.05), transparent 72%);
 
-  --tl-ink: #1a1915;
-  --tl-ink-muted: #43403a;
-  --tl-ink-subtle: #6b665c; /* ≥4.5:1 on surface（12px 小字守 AA） */
-  --tl-ink-tertiary: #8f8a80; /* 占位 / 辅助（非正文） */
+  --tl-hairline: rgba(26, 25, 21, 0.085);
+  --tl-hairline-strong: rgba(26, 25, 21, 0.15);
+  --tl-hairline-bright: rgba(26, 25, 21, 0.26);
 
-  --tl-accent: #5e6ad2;
-  --tl-accent-hover: #4b56c4;
-  --tl-focus: #5e69d1;
+  --tl-ink: #181713;
+  --tl-ink-muted: #3c3933;
+  --tl-ink-subtle: #5a554c;
+  --tl-ink-tertiary: #847f75;
+
+  --tl-accent: #5864ce;
+  --tl-accent-hover: #4752bd;
+  --tl-focus: #5864ce;
 
   --tl-success: #1f8b3a;
   --tl-warning: #b27909;
@@ -122,42 +127,44 @@ html[data-theme="light"] {
   --tl-urgent: #d13d3d;
   --tl-high: #b27909;
   --tl-medium: #6b665c;
-  --tl-low: #8f8a80;
+  --tl-low: #928d82;
 
-  --tl-overlay-highlight: rgba(255, 255, 255, 0.7);
+  --tl-overlay-highlight: rgba(255, 255, 255, 0.85);
+  --tl-card-shadow: 0 1px 3px rgba(25, 22, 15, 0.045), 0 1px 1px rgba(25, 22, 15, 0.025);
 
-  /* 投影放轻（浅底上重影会脏） */
-  --tl-shadow-paper: 0 32px 64px -24px rgba(25, 22, 15, 0.25);
-  --tl-shadow-overlay: 0 16px 40px -12px rgba(25, 22, 15, 0.22);
-  --tl-shadow-toast: 0 12px 32px -12px rgba(25, 22, 15, 0.2);
+  --tl-shadow-paper: 0 24px 52px -20px rgba(25, 22, 15, 0.16), 0 1px 3px rgba(25, 22, 15, 0.06);
+  --tl-shadow-toolbar: 0 8px 24px -8px rgba(25, 22, 15, 0.12), 0 1px 2px rgba(25, 22, 15, 0.06);
+  --tl-shadow-overlay: 0 20px 48px -12px rgba(25, 22, 15, 0.2);
+  --tl-shadow-toast: 0 12px 32px -10px rgba(25, 22, 15, 0.18);
 
-  --tl-scrollbar-hover: #8d897f;
+  --tl-scrollbar-hover: rgba(26, 25, 21, 0.28);
 }
 
 /* ============================================================
-   暖星云 Nebula：琥珀夜空。暖棕深壳 + 暖金强调；纸面保持暖纸，
-   只换链接/选区色。color-scheme: dark。
+   暖星云 Nebula：琥珀夜空，暖棕深壳 + 暖金强调
    ============================================================ */
 html[data-theme="nebula"] {
-  /* 外壳区（暖棕 umber 阶梯） */
-  --tl-canvas: #12100b;
-  --tl-surface: #1a1712;
-  --tl-surface-2: #211d16;
-  --tl-surface-3: #26211a;
-  --tl-surface-4: #2c261e;
+  --tl-canvas: #13110c;
+  --tl-surface: #1b1812;
+  --tl-surface-2: #221e17;
+  --tl-surface-3: #28231b;
+  --tl-surface-4: #312b21;
+  --tl-sidebar-bg: #17140f;
 
-  --tl-hairline: #362e21;
-  --tl-hairline-strong: #4a4030;
-  --tl-hairline-bright: #584c39;
+  --tl-ambient-glow: radial-gradient(64% 44% at 50% 0%, rgba(202, 138, 4, 0.09), transparent 72%);
+
+  --tl-hairline: rgba(255, 240, 210, 0.08);
+  --tl-hairline-strong: rgba(255, 240, 210, 0.15);
+  --tl-hairline-bright: rgba(255, 240, 210, 0.24);
 
   --tl-ink: #faf7ef;
-  --tl-ink-muted: #e8e0d0;
-  --tl-ink-subtle: #b3a78f; /* 7.5:1 on surface（12px 小字守 AA） */
-  --tl-ink-tertiary: #82765e; /* 占位 / 辅助（非正文） */
+  --tl-ink-muted: #e6decb;
+  --tl-ink-subtle: #b4a78f;
+  --tl-ink-tertiary: #847861;
 
-  --tl-accent: #a16207; /* 暖琥珀金，白字 4.9:1 */
-  --tl-accent-hover: #8a6100; /* 加深式 hover（同深色主题模式），白字 5.5:1 */
-  --tl-focus: #a16207;
+  --tl-accent: #b87314;
+  --tl-accent-hover: #cf851e;
+  --tl-focus: #b87314;
 
   --tl-success: #33b25a;
   --tl-warning: #eda54d;
@@ -165,48 +172,47 @@ html[data-theme="nebula"] {
 
   --tl-urgent: #ee5d5d;
   --tl-high: #eda54d;
-  --tl-medium: #b3a78f;
-  --tl-low: #82765e;
+  --tl-medium: #b4a78f;
+  --tl-low: #847861;
 
-  --tl-overlay-highlight: rgba(255, 240, 214, 0.06);
+  --tl-overlay-highlight: rgba(255, 240, 214, 0.07);
+  --tl-card-shadow: 0 1px 2px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 240, 210, 0.035);
 
-  /* 纸面只换 accent 家族，正文仍暖纸 */
   --tl-paper-accent: #8a6100;
   --tl-paper-selection: #f6e7c6;
 
-  --tl-shadow-paper: 0 32px 64px -24px rgba(22, 15, 5, 0.65);
-  --tl-shadow-overlay: 0 16px 40px -12px rgba(22, 15, 5, 0.6);
-  --tl-shadow-toast: 0 12px 32px -12px rgba(22, 15, 5, 0.55);
+  --tl-shadow-paper: 0 28px 60px -20px rgba(18, 12, 4, 0.65), 0 0 0 1px rgba(255, 240, 210, 0.07);
+  --tl-shadow-toolbar: 0 8px 24px -8px rgba(25, 18, 8, 0.16), 0 1px 2px rgba(25, 18, 8, 0.08);
+  --tl-shadow-overlay: 0 24px 56px -12px rgba(18, 12, 4, 0.64);
+  --tl-shadow-toast: 0 14px 36px -10px rgba(18, 12, 4, 0.56);
 
-  --tl-scrollbar-hover: #6e5f45;
+  --tl-scrollbar-hover: rgba(255, 240, 210, 0.28);
 }
 
 /* ============================================================
-   樱花粉 Sakura：浅粉。粉雾壳 + 深玫瑰强调；纸面染极淡粉。
-   color-scheme: light。
+   樱花粉 Sakura：粉雾壳 + 深玫瑰强调；纸面染极淡粉
    ============================================================ */
 html[data-theme="sakura"] {
-  /* 外壳区（粉雾阶梯） */
-  --tl-canvas: #f8eef2;
-  --tl-surface: #fdf8fa;
-  --tl-surface-2: #f4eaee;
+  --tl-canvas: #f8eff3;
+  --tl-surface: #ffffff;
+  --tl-surface-2: #f4e8ee;
   --tl-surface-3: #ffffff;
-  --tl-surface-4: #ebdce3;
+  --tl-surface-4: #ecdce4;
+  --tl-sidebar-bg: #fcf6f9;
 
-  --tl-hairline: #e8d8df;
-  --tl-hairline-strong: #d1b8c3;
-  --tl-hairline-bright: #ad93a2;
+  --tl-ambient-glow: radial-gradient(64% 44% at 50% 0%, rgba(189, 63, 116, 0.06), transparent 72%);
 
-  /* 侧栏与主区同底（界面反馈：左右颜色保持一致） */
-  --tl-sidebar-bg: #f8eef2;
+  --tl-hairline: rgba(90, 40, 65, 0.09);
+  --tl-hairline-strong: rgba(90, 40, 65, 0.16);
+  --tl-hairline-bright: rgba(90, 40, 65, 0.28);
 
-  --tl-ink: #22121a;
-  --tl-ink-muted: #4b3640;
-  --tl-ink-subtle: #6e5560; /* ≥4.5:1 on surface（12px 小字守 AA） */
-  --tl-ink-tertiary: #96737f;
+  --tl-ink: #24131c;
+  --tl-ink-muted: #4d3642;
+  --tl-ink-subtle: #735764;
+  --tl-ink-tertiary: #9d7e8b;
 
-  --tl-accent: #bd3f74; /* 深玫瑰，白字 5:1 */
-  --tl-accent-hover: #a63566;
+  --tl-accent: #bd3f74;
+  --tl-accent-hover: #a63464;
   --tl-focus: #bd3f74;
 
   --tl-success: #1f8b3a;
@@ -215,29 +221,29 @@ html[data-theme="sakura"] {
 
   --tl-urgent: #cc3535;
   --tl-high: #a86a00;
-  --tl-medium: #6e5560;
-  --tl-low: #96737f;
+  --tl-medium: #735764;
+  --tl-low: #9d7e8b;
 
-  --tl-overlay-highlight: rgba(255, 255, 255, 0.7);
+  --tl-overlay-highlight: rgba(255, 255, 255, 0.85);
+  --tl-card-shadow: 0 1px 3px rgba(90, 40, 65, 0.05), 0 1px 1px rgba(90, 40, 65, 0.025);
 
-  /* 纸面染极淡粉，正文仍高对比 */
-  --tl-paper-bg: #fdf9fa;
+  --tl-paper-bg: #fdf9fb;
   --tl-paper-card: #ffffff;
-  --tl-paper-tint: #f8eff2;
-  --tl-paper-hairline: #eee0e5;
-  --tl-paper-hairline-strong: #d2bac4;
+  --tl-paper-tint: #f8eff3;
+  --tl-paper-hairline: #eedfe6;
+  --tl-paper-hairline-strong: #d4bcc7;
   --tl-paper-ink: #261520;
   --tl-paper-body: #402d36;
   --tl-paper-ink-muted: #785964;
   --tl-paper-ink-subtle: #a28691;
   --tl-paper-accent: #b5386c;
   --tl-paper-selection: #f8dde8;
-  --tl-paper-highlight: #f2e2a0;
+  --tl-paper-highlight: #f5e5a3;
 
-  /* 投影带玫瑰底，浅底上放轻 */
-  --tl-shadow-paper: 0 32px 64px -24px rgba(90, 48, 68, 0.22);
-  --tl-shadow-overlay: 0 16px 40px -12px rgba(90, 48, 68, 0.2);
-  --tl-shadow-toast: 0 12px 32px -12px rgba(90, 48, 68, 0.18);
+  --tl-shadow-paper: 0 24px 52px -20px rgba(90, 48, 68, 0.16), 0 1px 3px rgba(90, 48, 68, 0.06);
+  --tl-shadow-toolbar: 0 8px 24px -8px rgba(90, 48, 68, 0.14), 0 1px 2px rgba(90, 48, 68, 0.06);
+  --tl-shadow-overlay: 0 20px 48px -12px rgba(90, 48, 68, 0.2);
+  --tl-shadow-toast: 0 12px 32px -10px rgba(90, 48, 68, 0.18);
 
-  --tl-scrollbar-hover: #ad93a2;
+  --tl-scrollbar-hover: rgba(90, 40, 65, 0.28);
 }

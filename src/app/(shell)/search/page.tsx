@@ -16,16 +16,13 @@ export default async function SearchPage({
   const groups = groupHits(hits);
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto bg-canvas">
-      <div className="mx-auto w-full max-w-3xl px-6 py-8 lg:px-10">
-        <header className="mb-5">
-          <h1 className="flex items-center gap-2.5 text-xl font-semibold text-ink">
-            <Search size={22} strokeWidth={1.75} className="text-ink-tertiary" aria-hidden />
-            搜索
-          </h1>
-          <p className="mt-1 text-[13px] text-ink-subtle">
-            {query ? `「${query}」命中 ${hits.length} 条` : "输入关键词开始全文搜索"}
-          </p>
+    <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="mx-auto w-full max-w-4xl px-5 py-6 sm:px-8 lg:px-10">
+        <header className="mb-5 flex items-baseline gap-2.5">
+          <h1 className="text-[22px] font-semibold tracking-tight text-ink">搜索</h1>
+          <span className="text-xs text-ink-tertiary">
+            {query ? `「${query}」命中 ${hits.length} 条` : "全文检索笔记、项目、金句、任务与收藏"}
+          </span>
         </header>
 
         <form action="/search" method="get" className="mb-6 flex items-center gap-2">
@@ -34,8 +31,8 @@ export default async function SearchPage({
             name="q"
             defaultValue={query}
             autoFocus
-            placeholder="搜索笔记、金句、任务、收藏…"
-            className="h-10 w-full rounded-btn border border-hairline bg-surface px-3.5 text-[15px] text-ink outline-none transition-colors placeholder:text-ink-tertiary focus:border-accent"
+            placeholder="搜索笔记、开源项目、金句、任务、收藏…"
+            className="h-10 w-full rounded-btn border border-hairline bg-surface px-3.5 text-[14.5px] text-ink shadow-card outline-none transition-colors placeholder:text-ink-tertiary focus:border-accent"
           />
           <button
             type="submit"
@@ -72,13 +69,15 @@ export default async function SearchPage({
 
 const TYPE_LABEL: Record<SearchHit["type"], string> = {
   note: "笔记",
+  gallery: "画廊",
+  project: "开源项目",
   task: "任务",
   bookmark: "收藏",
   quote: "金词金句",
 };
 
 function groupHits(hits: SearchHit[]): { type: SearchHit["type"]; hits: SearchHit[] }[] {
-  const order: SearchHit["type"][] = ["note", "task", "bookmark", "quote"];
+  const order: SearchHit["type"][] = ["note", "gallery", "project", "task", "bookmark", "quote"];
   const map = new Map<SearchHit["type"], SearchHit[]>();
   for (const hit of hits) {
     const arr = map.get(hit.type) ?? [];
@@ -96,21 +95,29 @@ function SearchRow({ hit }: { hit: SearchHit }) {
         ? `/bookmarks/${hit.id}`
         : hit.type === "quote"
           ? "/quotes"
-          : contentPathHref(hit.path);
+          : hit.type === "project"
+            ? `/projects/${hit.id}`
+            : hit.type === "gallery"
+              ? `/gallery?open=${encodeURIComponent(hit.id)}`
+              : contentPathHref(hit.path);
   const crumbs = hit.path
     ? hit.path.replace(/\.md$/, "").split("/")
     : hit.type === "bookmark"
       ? ["稍后读"]
       : hit.type === "quote"
         ? ["金词金句"]
-        : ["任务"];
+        : hit.type === "project"
+          ? ["开源项目"]
+          : hit.type === "gallery"
+            ? ["画廊"]
+            : ["任务"];
   return (
     <li>
       <Link
         href={href}
-        className="block rounded-card border border-hairline bg-surface px-4 py-3 transition-colors hover:border-accent/50"
+        className="studio-card block px-4 py-3 transition-colors hover:border-accent/50"
       >
-        <span className="block truncate text-[15px] text-ink">{hit.title}</span>
+        <span className="block truncate text-[15px] font-medium text-ink">{hit.title}</span>
         <span className="mt-0.5 block truncate text-xs text-ink-subtle">{crumbs.join(" / ")}</span>
       </Link>
     </li>

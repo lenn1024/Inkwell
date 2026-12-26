@@ -3,44 +3,52 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { NotebookPen, Pin, PinOff, Plus, Search, Trash2, X } from "lucide-react";
+import { LayoutGrid, List, NotebookPen, Pin, PinOff, Plus, Search, Trash2, X } from "lucide-react";
 import { createNote, setNotePinned } from "@/lib/actions/notes";
 import { deletePage } from "@/lib/actions/pages";
 import { useToast } from "@/components/ui/Toast";
 import { useGlobalHotkeys } from "@/lib/hotkeys";
 import { fmtWhen } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import type { NoteListRow } from "@/lib/indexer";
 
 export interface NotesBrowserProps {
   notes: NoteListRow[];
+  activeTag: string | null;
 }
 
 type SortKey = "updated" | "title";
+type LayoutMode = "grid" | "list";
 
-/**
- * 笔记浏览（重设计版）：
- * - 宽容器、大字号、行内摘要 —— 「看得舒服」
- * - 搜索（标题/摘要/标签，/ 聚焦，回车开首条）+ 排序切换 + 标签筛选 —— 「找得到」
- * - 置顶 / 删除直接在卡片上完成（两步确认，免误触）—— 「不用进编辑页」
- */
-export function NotesBrowser({ notes }: NotesBrowserProps) {
+const LAYOUT_KEY = "isle.notes.layout";
+
+export function NotesBrowser({ notes, activeTag }: NotesBrowserProps) {
   const router = useRouter();
   const { toast } = useToast();
   const [query, setQuery] = React.useState("");
   const [sort, setSort] = React.useState<SortKey>("updated");
+  const [layout, setLayout] = React.useState<LayoutMode>("grid");
   const [creating, setCreating] = React.useState(false);
   const [busy, setBusy] = React.useState<string | null>(null);
   const [confirmingId, setConfirmingId] = React.useState<string | null>(null);
   const searchRef = React.useRef<HTMLInputElement>(null);
 
-  const activeTag = useActiveTag();
+  React.useEffect(() => {
+    const stored = window.localStorage.getItem(LAYOUT_KEY);
+    if (stored === "list" || stored === "grid") setLayout(stored);
+  }, []);
+
+  function changeLayout(next: LayoutMode) {
+    setLayout(next);
+    window.localStorage.setItem(LAYOUT_KEY, next);
+  }
 
   const allTags = React.useMemo(() => {
     const counts = new Map<string, number>();
     for (const n of notes) {
       for (const t of splitTags(n.tags)) counts.set(t, (counts.get(t) ?? 0) + 1);
     }
-    return [...counts.entries()].sort((a, b) => a[0].localeCompare(b[0], "zh-Hans-CN"));
+    return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "zh-Hans-CN"));
   }, [notes]);
 
   const visible = React.useMemo(() => {
@@ -68,14 +76,12 @@ export function NotesBrowser({ notes }: NotesBrowserProps) {
   const rest = visible.filter((n) => !n.pinned);
   const hasPinnedGroup = pinned.length > 0;
 
-  // 两步删除确认：3 秒不点自动取消
   React.useEffect(() => {
     if (!confirmingId) return;
     const t = window.setTimeout(() => setConfirmingId(null), 3000);
     return () => window.clearTimeout(t);
   }, [confirmingId]);
 
-  // 「/」聚焦搜索（非编辑态；输入法组合期不触发）
   useGlobalHotkeys([{ combo: "/", handler: () => searchRef.current?.focus() }]);
 
   async function onNew() {
@@ -110,53 +116,37 @@ export function NotesBrowser({ notes }: NotesBrowserProps) {
     const res = await deletePage({ id: note.id });
     setBusy(null);
     if (!res.ok) toast({ title: "删除失败", description: res.error, variant: "error" });
-    else router.refresh();
+    else {
+      toast({ title: "已删除笔记", variant: "success" });
+      router.refresh();
+    }
   }
 
   function onSearchKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.key === "Escape") {
+      setQuery("");
+      e.currentTarget.blur();
+      return;
+    }
     if (e.key !== "Enter") return;
     const first = pinned[0] ?? rest[0];
     if (first) router.push(noteHref(first.path));
   }
 
+  const listGridClass =
+    layout === "grid"
+      ? "grid grid-cols-1 gap-3 md:grid-cols-2"
+      : "flex flex-col gap-2";
+
   return (
     <div>
-      {/* 工具栏：搜索 + 排序 + 新建 */}
-      <div className="mb-5 flex flex-wrap items-center gap-2.5">
-        <div className="relative min-w-56 flex-1">
-          <Search size={15} strokeWidth={1.75} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-tertiary" aria-hidden />
-          <input
-            ref={searchRef}
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={onSearchKeyDown}
-            placeholder="搜索标题、内容、标签…"
-            aria-label="搜索笔记"
-            className="h-10 w-full rounded-btn border border-hairline bg-surface pl-10 pr-9 text-sm text-ink placeholder:text-ink-tertiary transition-colors focus:border-hairline-bright focus:outline-none"
-          />
-          {query && (
-            <button
-              type="button"
-              aria-label="清除搜索"
-              onClick={() => {
-                setQuery("");
-                searchRef.current?.focus();
-              }}
-              className="absolute right-2 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-btn text-ink-tertiary transition-colors hover:bg-surface-3 hover:text-ink-subtle"
-            >
-              <X size={13} strokeWidth={1.75} />
-            </button>
-          )}
-        </div>
-
-        <div
-          role="radiogroup"
-          aria-label="排序方式"
-          className="flex h-10 items-center rounded-btn border border-hairline bg-surface p-1 text-[13px]"
-        >
-          <SortButton active={sort === "updated"} onClick={() => setSort("updated")}>最近更新</SortButton>
-          <SortButton active={sort === "title"} onClick={() => setSort("title")}>标题</SortButton>
+      {/* 紧凑页头：标题 + 计数 + 主动作 */}
+      <header className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-baseline gap-2.5">
+          <h1 className="text-[22px] font-semibold tracking-tight text-ink">笔记</h1>
+          <span className="font-mono text-xs tabular-nums text-ink-tertiary">
+            {visible.length === notes.length ? `${notes.length} 篇` : `${visible.length} / ${notes.length} 篇`}
+          </span>
         </div>
 
         <button
@@ -164,21 +154,111 @@ export function NotesBrowser({ notes }: NotesBrowserProps) {
           onClick={() => void onNew()}
           disabled={creating}
           title="新建笔记（⌘⌥N）"
-          className="flex h-10 items-center gap-1.5 rounded-btn bg-accent px-4 text-sm font-medium text-white transition-colors hover:bg-accent-hover disabled:opacity-40"
+          className="flex h-9 items-center gap-1.5 rounded-btn bg-accent px-3.5 text-[13.5px] font-medium text-white shadow-sm transition-all duration-150 hover:bg-accent-hover active:scale-[0.98] disabled:opacity-40"
         >
-          <Plus size={16} strokeWidth={2} aria-hidden />
-          新建笔记
+          <Plus size={15} strokeWidth={2.2} aria-hidden />
+          {creating ? "创建中…" : "新建笔记"}
         </button>
+      </header>
+
+      {/* 工具栏：搜索 + 排序 + 视图切换 */}
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <div className="relative min-w-52 flex-1">
+          <Search
+            size={14.5}
+            strokeWidth={1.75}
+            className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-ink-tertiary"
+            aria-hidden
+          />
+          <input
+            ref={searchRef}
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={onSearchKeyDown}
+            placeholder="搜索标题、正文、标签…"
+            aria-label="搜索笔记"
+            className="h-9 w-full rounded-btn border border-hairline bg-surface pr-9 pl-9 text-[13.5px] text-ink shadow-card placeholder:text-ink-tertiary transition-colors focus:border-accent/60 focus:outline-none"
+          />
+          {query ? (
+            <button
+              type="button"
+              aria-label="清除搜索"
+              onClick={() => {
+                setQuery("");
+                searchRef.current?.focus();
+              }}
+              className="absolute top-1/2 right-2 flex size-6 -translate-y-1/2 items-center justify-center rounded-btn text-ink-tertiary transition-colors hover:bg-surface-2 hover:text-ink"
+            >
+              <X size={13} strokeWidth={1.75} />
+            </button>
+          ) : (
+            <span
+              aria-hidden
+              className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 rounded-[4px] border border-hairline px-1.5 py-0.5 font-mono text-[10px] text-ink-tertiary"
+            >
+              /
+            </span>
+          )}
+        </div>
+
+        <div
+          role="radiogroup"
+          aria-label="排序方式"
+          className="flex h-9 items-center rounded-btn border border-hairline bg-surface p-0.5 text-[12.5px] shadow-card"
+        >
+          <SortButton active={sort === "updated"} onClick={() => setSort("updated")}>
+            最近更新
+          </SortButton>
+          <SortButton active={sort === "title"} onClick={() => setSort("title")}>
+            标题
+          </SortButton>
+        </div>
+
+        <div
+          role="radiogroup"
+          aria-label="视图布局"
+          className="hidden h-9 items-center rounded-btn border border-hairline bg-surface p-0.5 shadow-card md:flex"
+        >
+          <button
+            type="button"
+            role="radio"
+            aria-checked={layout === "grid"}
+            title="双栏卡片视图"
+            aria-label="双栏卡片视图"
+            onClick={() => changeLayout("grid")}
+            className={cn(
+              "flex size-7 items-center justify-center rounded-[6px] transition-colors",
+              layout === "grid" ? "bg-surface-4 text-ink" : "text-ink-tertiary hover:text-ink-subtle",
+            )}
+          >
+            <LayoutGrid size={14} strokeWidth={1.75} />
+          </button>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={layout === "list"}
+            title="单栏列表视图"
+            aria-label="单栏列表视图"
+            onClick={() => changeLayout("list")}
+            className={cn(
+              "flex size-7 items-center justify-center rounded-[6px] transition-colors",
+              layout === "list" ? "bg-surface-4 text-ink" : "text-ink-tertiary hover:text-ink-subtle",
+            )}
+          >
+            <List size={14} strokeWidth={1.75} />
+          </button>
+        </div>
       </div>
 
       {/* 标签栏 */}
       {allTags.length > 0 && (
-        <div className="mb-5 flex flex-wrap items-center gap-2">
+        <div className="mb-5 flex flex-wrap items-center gap-1.5">
           <TagChip label="全部" count={notes.length} active={activeTag === null} href="/notes" />
           {allTags.map(([t, n]) => (
             <TagChip
               key={t}
-              label={t}
+              label={`#${t}`}
               count={n}
               active={activeTag === t}
               href={activeTag === t ? "/notes" : `/notes?tag=${encodeURIComponent(t)}`}
@@ -203,24 +283,30 @@ export function NotesBrowser({ notes }: NotesBrowserProps) {
       ) : (
         <>
           {hasPinnedGroup && <GroupLabel>置顶 · {pinned.length}</GroupLabel>}
-          <ul className={hasPinnedGroup ? "mb-6 space-y-2.5" : "space-y-2.5"}>
-            {pinned.map((note) => (
-              <NoteCard
-                key={note.id}
-                note={note}
-                busy={busy === note.id}
-                confirming={confirmingId === note.id}
-                onTogglePin={onTogglePin}
-                onDelete={onDelete}
-              />
-            ))}
-          </ul>
-          {hasPinnedGroup && <GroupLabel>其余 · {rest.length}</GroupLabel>}
-          <ul className="space-y-2.5">
+          {hasPinnedGroup && (
+            <ul className={cn(listGridClass, "mb-6")}>
+              {pinned.map((note) => (
+                <NoteCard
+                  key={note.id}
+                  note={note}
+                  layout={layout}
+                  activeTag={activeTag}
+                  busy={busy === note.id}
+                  confirming={confirmingId === note.id}
+                  onTogglePin={onTogglePin}
+                  onDelete={onDelete}
+                />
+              ))}
+            </ul>
+          )}
+          {hasPinnedGroup && rest.length > 0 && <GroupLabel>全部 · {rest.length}</GroupLabel>}
+          <ul className={listGridClass}>
             {rest.map((note) => (
               <NoteCard
                 key={note.id}
                 note={note}
+                layout={layout}
+                activeTag={activeTag}
                 busy={busy === note.id}
                 confirming={confirmingId === note.id}
                 onTogglePin={onTogglePin}
@@ -238,85 +324,119 @@ export function NotesBrowser({ notes }: NotesBrowserProps) {
 
 interface NoteCardProps {
   note: NoteListRow;
+  layout: LayoutMode;
+  activeTag: string | null;
   busy: boolean;
   confirming: boolean;
   onTogglePin: (note: NoteListRow) => void;
   onDelete: (note: NoteListRow) => void;
 }
 
-function NoteCard({ note, busy, confirming, onTogglePin, onDelete }: NoteCardProps) {
+function NoteCard({ note, layout, activeTag, busy, confirming, onTogglePin, onDelete }: NoteCardProps) {
   const tags = splitTags(note.tags);
-  const actionsVisible = note.pinned || busy || confirming;
+  const actionsVisible = note.pinned > 0 || busy || confirming;
 
   return (
-    <li className="group relative flex items-start gap-2 rounded-card border border-hairline bg-surface py-4 pr-2 pl-5 transition-colors duration-150 hover:border-hairline-strong hover:bg-surface-2">
-      <div className="min-w-0 flex-1 pt-0.5">
-        {/* 标题 + 摘要：整块可点进笔记（prefetch：列表渲染时后台预取详情，点击即出） */}
-        <Link href={noteHref(note.path)} prefetch={true} className="block min-w-0">
-          <span className="block truncate text-[15.5px] font-medium leading-snug text-ink">
+    <li
+      className={cn(
+        "studio-card group relative flex flex-col justify-between transition-all duration-150 hover:border-hairline-strong hover:bg-surface-2/80",
+        layout === "grid" ? "min-h-[144px] p-4.5" : "px-4.5 py-3.5",
+      )}
+    >
+      <div className="flex items-start gap-2">
+        <Link href={noteHref(note.path)} prefetch={true} className="block min-w-0 flex-1">
+          <h2 className="truncate text-[15.5px] font-semibold tracking-tight text-ink transition-colors group-hover:text-accent">
             {note.pinned > 0 && (
-              <Pin size={13} strokeWidth={2} className="mr-1.5 inline-block -translate-y-0.5 text-accent" aria-hidden />
+              <Pin
+                size={13}
+                strokeWidth={2}
+                className="mr-1.5 inline-block -translate-y-0.5 text-accent"
+                aria-hidden
+              />
             )}
             {note.title}
-          </span>
-          {note.excerpt && (
-            <p className="mt-1.5 line-clamp-2 text-[13px] leading-relaxed text-ink-subtle">{note.excerpt}</p>
+          </h2>
+          {note.excerpt ? (
+            <p
+              className={cn(
+                "mt-1.5 text-[13px] leading-relaxed text-ink-subtle",
+                layout === "grid" ? "line-clamp-3" : "line-clamp-1",
+              )}
+            >
+              {note.excerpt}
+            </p>
+          ) : (
+            <p className="mt-1.5 text-[12.5px] text-ink-tertiary italic">暂无正文</p>
           )}
         </Link>
-        {/* meta 行不嵌在标题链接里（HTML 不允许 a 套 a）：时间/字数小链接 + 标签过滤链接 */}
-        <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-subtle">
-          <Link href={noteHref(note.path)} prefetch={true} className="shrink-0 font-medium transition-colors hover:text-ink">
-            {fmtWhen(note.updated_at, false)}
-          </Link>
-          {note.word_count > 0 && (
-            <>
-              <span aria-hidden className="text-ink-tertiary">·</span>
-              <span>{note.word_count} 字</span>
-            </>
+
+        {/* 右上操作区 */}
+        <div
+          className={cn(
+            "flex shrink-0 items-center gap-0.5 transition-opacity duration-150",
+            actionsVisible ? "opacity-100" : "opacity-0 group-hover:opacity-100 focus-within:opacity-100",
           )}
-          {tags.map((t) => (
-            <Link
-              key={t}
-              href={`/notes?tag=${encodeURIComponent(t)}`}
-              className="rounded-chip px-1.5 py-0.5 text-ink-subtle transition-colors hover:bg-surface-3 hover:text-ink"
-            >
-              #{t}
-            </Link>
-          ))}
-        </p>
+        >
+          <button
+            type="button"
+            title={note.pinned ? "取消置顶" : "置顶"}
+            aria-label={note.pinned ? "取消置顶" : "置顶"}
+            disabled={busy}
+            onClick={() => onTogglePin(note)}
+            className={cn(
+              "flex size-7 items-center justify-center rounded-btn transition-colors disabled:opacity-40",
+              note.pinned
+                ? "text-accent hover:bg-surface-3"
+                : "text-ink-tertiary hover:bg-surface-3 hover:text-ink",
+            )}
+          >
+            {note.pinned ? <Pin size={14} strokeWidth={1.85} /> : <PinOff size={14} strokeWidth={1.75} />}
+          </button>
+          <button
+            type="button"
+            title={confirming ? "再点一次确认删除" : "删除笔记"}
+            aria-label={confirming ? "确认删除笔记" : "删除笔记"}
+            disabled={busy}
+            onClick={() => onDelete(note)}
+            className={cn(
+              "flex h-7 items-center justify-center rounded-btn text-[11.5px] font-medium transition-colors disabled:opacity-40",
+              confirming
+                ? "bg-error/15 px-2 text-error"
+                : "size-7 text-ink-tertiary hover:bg-error/12 hover:text-error",
+            )}
+          >
+            {confirming ? "确认删除" : <Trash2 size={14} strokeWidth={1.75} />}
+          </button>
+        </div>
       </div>
 
-      <div
-        className={`flex shrink-0 items-center gap-1 pt-0.5 transition-opacity duration-150 ${
-          actionsVisible ? "opacity-100" : "opacity-0 group-hover:opacity-100"
-        }`}
-      >
-        <button
-          type="button"
-          title={note.pinned ? "取消置顶" : "置顶"}
-          disabled={busy}
-          onClick={() => onTogglePin(note)}
-          className={`flex size-8 items-center justify-center rounded-btn transition-colors disabled:opacity-40 ${
-            note.pinned
-              ? "text-accent hover:bg-surface-3"
-              : "text-ink-tertiary hover:bg-surface-3 hover:text-ink-subtle"
-          }`}
-        >
-          {note.pinned ? <Pin size={15} strokeWidth={1.75} /> : <PinOff size={15} strokeWidth={1.75} />}
-        </button>
-        <button
-          type="button"
-          title={confirming ? "再点一次确认删除" : "删除笔记"}
-          disabled={busy}
-          onClick={() => onDelete(note)}
-          className={`flex h-8 items-center justify-center rounded-btn text-xs font-medium transition-colors disabled:opacity-40 ${
-            confirming
-              ? "bg-error/12 px-2.5 text-error"
-              : "size-8 text-ink-tertiary hover:bg-error/10 hover:text-error"
-          }`}
-        >
-          {confirming ? "删除？" : <Trash2 size={15} strokeWidth={1.75} />}
-        </button>
+      {/* 底部元信息行 */}
+      <div className="mt-3.5 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[11.5px] text-ink-tertiary">
+        <span className="font-mono tabular-nums text-ink-subtle">{fmtWhen(note.updated_at, false)}</span>
+        {note.word_count > 0 && (
+          <>
+            <span aria-hidden>·</span>
+            <span className="font-mono tabular-nums">{note.word_count} 字</span>
+          </>
+        )}
+        {tags.length > 0 && (
+          <div className="ml-auto flex flex-wrap items-center gap-1">
+            {tags.map((t) => (
+              <Link
+                key={t}
+                href={activeTag === t ? "/notes" : `/notes?tag=${encodeURIComponent(t)}`}
+                className={cn(
+                  "rounded-chip px-1.5 py-0.5 text-[11px] transition-colors",
+                  activeTag === t
+                    ? "bg-accent/18 font-medium text-accent"
+                    : "bg-surface-2 text-ink-subtle hover:bg-surface-3 hover:text-ink",
+                )}
+              >
+                #{t}
+              </Link>
+            ))}
+          </div>
+        )}
       </div>
     </li>
   );
@@ -339,9 +459,10 @@ function SortButton({
       role="radio"
       aria-checked={active}
       onClick={onClick}
-      className={`flex h-8 items-center rounded-[6px] px-3 transition-colors ${
-        active ? "bg-surface-4 font-medium text-ink" : "text-ink-tertiary hover:text-ink-subtle"
-      }`}
+      className={cn(
+        "flex h-7.5 items-center rounded-[7px] px-2.5 transition-colors",
+        active ? "bg-surface-4 font-medium text-ink" : "text-ink-tertiary hover:text-ink-subtle",
+      )}
     >
       {children}
     </button>
@@ -353,21 +474,26 @@ function TagChip({ label, count, active, href }: { label: string; count: number;
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
-      className={`flex h-8 items-center gap-1.5 rounded-chip border px-3 text-[13px] transition-colors ${
+      className={cn(
+        "flex h-7.5 items-center gap-1.5 rounded-chip border px-2.5 text-[12.5px] transition-all duration-150",
         active
-          ? "border-accent/60 bg-accent/15 font-medium text-ink"
-          : "border-hairline bg-surface text-ink-subtle hover:border-hairline-strong hover:text-ink-muted"
-      }`}
+          ? "border-accent/55 bg-accent/15 font-medium text-ink"
+          : "border-hairline bg-surface text-ink-subtle hover:border-hairline-strong hover:text-ink",
+      )}
     >
-      {label}
-      <span className={`text-xs ${active ? "text-ink-muted" : "text-ink-tertiary"}`}>{count}</span>
+      <span>{label}</span>
+      <span className={cn("font-mono text-[11px] tabular-nums", active ? "text-accent" : "text-ink-tertiary")}>
+        {count}
+      </span>
     </Link>
   );
 }
 
 function GroupLabel({ children }: { children: React.ReactNode }) {
   return (
-    <p className="mt-3 mb-2 text-xs font-medium tracking-wide text-ink-subtle first:mt-0">{children}</p>
+    <p className="mt-2 mb-2.5 text-[11px] font-semibold tracking-[0.06em] text-ink-tertiary uppercase first:mt-0">
+      {children}
+    </p>
   );
 }
 
@@ -388,19 +514,19 @@ function EmptyState({
 }) {
   if (!hasNotes) {
     return (
-      <div className="rounded-card border border-dashed border-hairline-strong bg-surface/50 px-6 py-16 text-center">
+      <div className="studio-card border-dashed px-6 py-16 text-center">
         <div className="mx-auto flex size-12 items-center justify-center rounded-card border border-hairline bg-surface-2">
-          <NotebookPen size={22} strokeWidth={1.5} className="text-ink-tertiary" aria-hidden />
+          <NotebookPen size={20} strokeWidth={1.6} className="text-accent" aria-hidden />
         </div>
-        <p className="mt-4 text-[15px] font-medium text-ink-muted">还没有笔记</p>
-        <p className="mt-1 text-[13px] text-ink-tertiary">写下第一篇，或用 [[双链]] 把它们串起来</p>
+        <p className="mt-4 text-[15px] font-medium text-ink">还没有笔记</p>
+        <p className="mt-1 text-[13px] text-ink-subtle">写下第一篇，用 [[双链]] 让想法彼此相连</p>
         <button
           type="button"
           onClick={onNew}
           disabled={creating}
-          className="mt-5 inline-flex h-10 items-center gap-1.5 rounded-btn bg-accent px-4 text-sm font-medium text-white transition-colors hover:bg-accent-hover disabled:opacity-40"
+          className="mt-5 inline-flex h-9 items-center gap-1.5 rounded-btn bg-accent px-4 text-[13.5px] font-medium text-white transition-colors hover:bg-accent-hover disabled:opacity-40"
         >
-          <Plus size={16} strokeWidth={2} aria-hidden />
+          <Plus size={15} strokeWidth={2} aria-hidden />
           新建第一篇笔记
         </button>
       </div>
@@ -409,15 +535,15 @@ function EmptyState({
 
   const filtered = Boolean(query.trim() || activeTag);
   return (
-    <div className="rounded-card border border-dashed border-hairline-strong bg-surface/50 px-6 py-14 text-center">
+    <div className="studio-card border-dashed px-6 py-14 text-center">
       <p className="text-[15px] font-medium text-ink-muted">
-        {query.trim() ? `没有匹配「${query.trim()}」的笔记` : `标签「${activeTag}」下暂无笔记`}
+        {query.trim() ? `没有匹配「${query.trim()}」的笔记` : `标签「#${activeTag}」下暂无笔记`}
       </p>
       {filtered && (
         <button
           type="button"
           onClick={onClear}
-          className="mt-3 inline-flex h-9 items-center rounded-btn border border-hairline bg-surface px-3.5 text-[13px] text-ink-subtle transition-colors hover:border-hairline-strong hover:text-ink"
+          className="mt-3 inline-flex h-8 items-center rounded-btn border border-hairline bg-surface-2 px-3 text-[12.5px] text-ink-subtle transition-colors hover:border-hairline-strong hover:text-ink"
         >
           清除筛选
         </button>
@@ -437,13 +563,4 @@ function splitTags(csv: string): string[] {
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean);
-}
-
-function useActiveTag(): string | null {
-  const [tag, setTag] = React.useState<string | null>(null);
-  React.useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    setTag(params.get("tag"));
-  }, []);
-  return tag;
 }

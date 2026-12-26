@@ -179,6 +179,54 @@ function migrate(db: Database.Database): void {
     `);
     db.prepare("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('version', '7')").run();
   }
+  if (current < 8) {
+    // v8：开源项目追踪模块（projects 表：仓库/语言/Star/状态/标签/研究笔记/置顶）。
+    db.exec(/* sql */ `
+      CREATE TABLE IF NOT EXISTS projects (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        repo_url TEXT NOT NULL,
+        homepage TEXT,
+        description TEXT,
+        language TEXT,
+        stars INTEGER,
+        status TEXT NOT NULL DEFAULT 'watching',
+        tags TEXT NOT NULL DEFAULT '',
+        notes TEXT,
+        pinned INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_projects_pinned ON projects(pinned);
+      CREATE INDEX IF NOT EXISTS idx_projects_status ON projects(status);
+    `);
+    db.prepare("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('version', '8')").run();
+  }
+  if (current < 9) {
+    // v9：图片画廊模块（gallery_images 表：本地路径 / 尺寸 / 主色调色板 / 星标 / 标签 / 备注）。
+    db.exec(/* sql */ `
+      CREATE TABLE IF NOT EXISTS gallery_images (
+        id TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        file_path TEXT NOT NULL,
+        source_url TEXT,
+        mime_type TEXT NOT NULL,
+        width INTEGER,
+        height INTEGER,
+        size_bytes INTEGER NOT NULL DEFAULT 0,
+        dominant_color TEXT,
+        palette TEXT NOT NULL DEFAULT '[]',
+        tags TEXT NOT NULL DEFAULT '',
+        notes TEXT,
+        favorite INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_gallery_favorite ON gallery_images(favorite);
+      CREATE INDEX IF NOT EXISTS idx_gallery_created ON gallery_images(created_at);
+    `);
+    db.prepare("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('version', '9')").run();
+  }
 }
 
 /** FTS 同步：delete + insert（普通 FTS5 表，自带内容副本） */

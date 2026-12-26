@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
@@ -9,13 +10,13 @@ import TaskList from "@tiptap/extension-task-list";
 import TaskItem from "@tiptap/extension-task-item";
 import Image from "@tiptap/extension-image";
 import { Markdown } from "tiptap-markdown";
-import { Plus, Trash2, X } from "lucide-react";
+import { ChevronLeft, Pin, PinOff, Plus, Trash2, X } from "lucide-react";
 import { WikiLink } from "@/lib/markdown/Wikilink";
 import { Highlight } from "@/lib/markdown/Highlight";
 import { PaperUnderline } from "@/lib/markdown/Underline";
 import { ImageUpload } from "@/lib/markdown/ImageUpload";
 import { updatePage, deletePage } from "@/lib/actions/pages";
-import { createNote, setNoteTags } from "@/lib/actions/notes";
+import { createNote, setNotePinned, setNoteTags } from "@/lib/actions/notes";
 import { resetSaveIndicator, setSaveIndicator } from "@/lib/save-indicator";
 import { useGlobalHotkeys } from "@/lib/hotkeys";
 import { useToast } from "@/components/ui/Toast";
@@ -27,7 +28,6 @@ import { EditorToolbar } from "./EditorToolbar";
 
 const AUTOSAVE_DELAY = 800;
 
-/** tiptap-markdown 的 storage 类型未公开导出，运行时取 getMarkdown */
 function getMarkdown(editor: Editor): string | null {
   const md = (editor.storage as unknown as Record<string, { getMarkdown?: () => string }>).markdown;
   return typeof md?.getMarkdown === "function" ? md.getMarkdown() : null;
@@ -36,29 +36,27 @@ function getMarkdown(editor: Editor): string | null {
 export interface PageEditorProps {
   page: PageData;
   pages: PageRef[];
-  /** 页面标题不在正文里时由外部传入，渲染在编辑区上方 */
   docTitle?: string;
-  /** 笔记元数据编辑：标题就地改名 + 标签增删 + 删除笔记 */
   metaEditable?: boolean;
+  pinned?: boolean;
 }
 
-export function PageEditor({ page, pages, docTitle, metaEditable = false }: PageEditorProps) {
+export function PageEditor({ page, pages, docTitle, metaEditable = false, pinned = false }: PageEditorProps) {
   const router = useRouter();
   const { toast } = useToast();
   const initialRef = React.useRef(page.body);
   const [suggest, setSuggest] = React.useState<{ from: number; query: string } | null>(null);
   const [wordCount, setWordCount] = React.useState(page.wordCount);
+  const [isPinned, setIsPinned] = React.useState(pinned);
+  const [pinBusy, setPinBusy] = React.useState(false);
 
-  // ---- 标题（就地改名，metaEditable 时启用）----
   const [title, setTitle] = React.useState(page.title);
   React.useEffect(() => setTitle(page.title), [page.title]);
 
-  // ---- 标签（就地增删，metaEditable 时启用）----
   const [tags, setTags] = React.useState<string[]>(page.tags);
   React.useEffect(() => setTags(page.tags), [page.tags]);
   const [addingTag, setAddingTag] = React.useState(false);
 
-  // ---- 删除（两步确认）----
   const [confirmingDelete, setConfirmingDelete] = React.useState(false);
   React.useEffect(() => {
     if (!confirmingDelete) return;
@@ -66,22 +64,18 @@ export function PageEditor({ page, pages, docTitle, metaEditable = false }: Page
     return () => window.clearTimeout(t);
   }, [confirmingDelete]);
 
-  // 离开页面时清掉顶栏保存指示
   React.useEffect(() => resetSaveIndicator, []);
 
   const editor = useEditor({
     immediatelyRender: false,
     extensions: [
-      // link: 开启链接 mark（工具条 + tiptap-markdown 序列化 [text](url)）
-      // underline: false → 换 PaperUnderline（原生版无 markdown 持久化，存盘即丢）
       StarterKit.configure({ link: { openOnClick: false, autolink: false }, underline: false }),
       TaskList,
       TaskItem.configure({ nested: true }),
-      Placeholder.configure({ placeholder: "开始书写…" }),
+      Placeholder.configure({ placeholder: "开始书写… 输入 [[ 可插入双链" }),
       WikiLink,
       Highlight,
       PaperUnderline,
-      // 图片：inline 节点 → 段落内 ![alt](src) 序列化（block 节点在 PM serializer 无 closeBlock，段间会粘连）
       Image.configure({ inline: true }),
       ImageUpload.configure({
         onError: (message) => toast({ title: "图片上传失败", description: message, variant: "error" }),
@@ -92,7 +86,6 @@ export function PageEditor({ page, pages, docTitle, metaEditable = false }: Page
     editorProps: {
       attributes: { class: "tiptap-prose focus:outline-none" },
       handleClick: (view, pos, event) => {
-        // wikilink 点击：已解析 → 跳转；未解析 → 以该标题新建笔记
         const target = (event.target as HTMLElement | null)?.closest?.("[data-wikilink]");
         if (!target) return false;
         const wikilink = target.getAttribute("data-wikilink") ?? "";
@@ -111,7 +104,7 @@ export function PageEditor({ page, pages, docTitle, metaEditable = false }: Page
     },
   });
 
-  // 「[[」触发补全：捕获文字输入
+  // 「[[」触发补全
   React.useEffect(() => {
     if (!editor) return;
     const handler = () => {
@@ -136,7 +129,7 @@ export function PageEditor({ page, pages, docTitle, metaEditable = false }: Page
     };
   }, [editor]);
 
-  // 双链解析态：resolved（实色）/ ghost（灰虚线，点击即建）
+  // 双链解析态
   React.useEffect(() => {
     if (!editor) return;
     const sync = () => {
@@ -163,16 +156,15 @@ export function PageEditor({ page, pages, docTitle, metaEditable = false }: Page
     };
   }, [editor]);
 
-  // ⌘S/Ctrl+S 立即保存（调 autosave 的 saveNow）
+  // ⌘S 立即保存
   const saveNowRef = React.useRef<() => void>(() => {});
   useGlobalHotkeys([{ combo: "mod+s", inEditor: true, handler: () => saveNowRef.current() }]);
 
-  // ---- autosave：去抖 800ms + blur 立即 ----
+  // autosave
   React.useEffect(() => {
     if (!editor) return;
     let timer: number | undefined;
     let disposed = false;
-    // 「已保存 → idle」3s 定时器的世代令牌：期间再输入则作废
     let idleToken = 0;
 
     const saveNow = async () => {
@@ -213,7 +205,6 @@ export function PageEditor({ page, pages, docTitle, metaEditable = false }: Page
     };
   }, [editor, page.id]);
 
-  // ---- 标题就地改名 ----
   async function commitTitle(next: string) {
     const t = next.trim();
     if (!t || t === page.title) {
@@ -234,6 +225,7 @@ export function PageEditor({ page, pages, docTitle, metaEditable = false }: Page
     if (e.key === "Enter") {
       e.preventDefault();
       e.currentTarget.blur();
+      editor?.commands.focus("start");
     } else if (e.key === "Escape") {
       e.preventDefault();
       setTitle(page.title);
@@ -241,7 +233,6 @@ export function PageEditor({ page, pages, docTitle, metaEditable = false }: Page
     }
   }
 
-  // ---- 标签就地增删 ----
   async function commitTags(next: string[]) {
     setTags(next);
     const res = await setNoteTags({ id: page.id, tags: next });
@@ -282,7 +273,21 @@ export function PageEditor({ page, pages, docTitle, metaEditable = false }: Page
     }
   }
 
-  // ---- 删除笔记 ----
+  async function onTogglePin() {
+    if (pinBusy) return;
+    setPinBusy(true);
+    const next = !isPinned;
+    const res = await setNotePinned({ id: page.id, pinned: next });
+    setPinBusy(false);
+    if (res.ok) {
+      setIsPinned(next);
+      toast({ title: next ? "已置顶笔记" : "已取消置顶", variant: "success", duration: 2000 });
+      router.refresh();
+    } else {
+      toast({ title: "操作失败", description: res.error, variant: "error" });
+    }
+  }
+
   async function onDelete() {
     if (!confirmingDelete) {
       setConfirmingDelete(true);
@@ -290,14 +295,16 @@ export function PageEditor({ page, pages, docTitle, metaEditable = false }: Page
     }
     setConfirmingDelete(false);
     const res = await deletePage({ id: page.id });
-    if (res.ok) router.push("/notes");
-    else toast({ title: "删除失败", description: res.error, variant: "error" });
+    if (res.ok) {
+      toast({ title: "已删除笔记", variant: "success" });
+      router.push("/notes");
+    } else {
+      toast({ title: "删除失败", description: res.error, variant: "error" });
+    }
   }
 
   function insertLink(target: string, alias?: string) {
     if (!editor || !suggest) return;
-    // 替换整个 `[[query` 区间（光标即区间终点），而不是在 `[[` 处插入——
-    // 否则原文残留（已踩坑：[[项目 + 链接并存）。
     const to = Math.max(editor.state.selection.to, suggest.from);
     const range = { from: Math.max(suggest.from - 2, 0), to };
     editor
@@ -314,8 +321,56 @@ export function PageEditor({ page, pages, docTitle, metaEditable = false }: Page
   const displayTitle = metaEditable ? title : docTitle ?? page.title;
 
   return (
-    <div className="mx-auto w-full max-w-[46rem] pb-10">
-      <div className="paper-sheet relative rounded-paper border border-paper-hairline-strong bg-paper-bg px-7 py-11 shadow-paper md:px-12 md:py-14">
+    <div className="mx-auto w-full max-w-[48rem] pb-12">
+      {/* 纸面上方统一控制栏 */}
+      {metaEditable && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <Link
+            href="/notes"
+            className="inline-flex h-8 items-center gap-1 rounded-btn pr-3 pl-1.5 text-[13px] font-medium text-ink-subtle transition-colors hover:bg-surface-2 hover:text-ink"
+          >
+            <ChevronLeft size={15} strokeWidth={1.75} aria-hidden />
+            全部笔记
+          </Link>
+
+          <div className="flex items-center gap-2 text-xs text-ink-tertiary">
+            <span className="font-mono tabular-nums">{fmtWhen(page.updatedAt)}</span>
+            <span aria-hidden>·</span>
+            <span className="font-mono tabular-nums">{wordCount} 字</span>
+            <span aria-hidden className="mx-0.5 h-3.5 w-px bg-hairline-strong" />
+            <button
+              type="button"
+              disabled={pinBusy}
+              onClick={() => void onTogglePin()}
+              title={isPinned ? "取消置顶" : "置顶笔记"}
+              className={`inline-flex h-7.5 items-center gap-1 rounded-btn px-2 text-xs font-medium transition-colors disabled:opacity-40 ${
+                isPinned
+                  ? "bg-accent/15 text-accent"
+                  : "text-ink-subtle hover:bg-surface-2 hover:text-ink"
+              }`}
+            >
+              {isPinned ? <Pin size={13} strokeWidth={1.85} /> : <PinOff size={13} strokeWidth={1.75} />}
+              {isPinned ? "已置顶" : "置顶"}
+            </button>
+            <button
+              type="button"
+              title={confirmingDelete ? "再点一次确认删除" : "删除这篇笔记"}
+              onClick={() => void onDelete()}
+              className={`inline-flex h-7.5 items-center gap-1 rounded-btn px-2 text-xs font-medium transition-colors ${
+                confirmingDelete
+                  ? "bg-error/15 text-error"
+                  : "text-ink-tertiary hover:bg-error/12 hover:text-error"
+              }`}
+            >
+              <Trash2 size={13} strokeWidth={1.75} aria-hidden />
+              {confirmingDelete ? "确认删除？" : "删除"}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* 宣纸写作区 */}
+      <article className="paper-sheet relative rounded-paper border border-paper-hairline-strong/80 bg-paper-bg px-6 py-10 shadow-paper sm:px-12 sm:py-12">
         {metaEditable ? (
           <input
             type="text"
@@ -332,10 +387,10 @@ export function PageEditor({ page, pages, docTitle, metaEditable = false }: Page
         )}
 
         {metaEditable && (
-          <div className="mb-7 flex flex-wrap items-center gap-1.5">
+          <div className="mb-6 flex flex-wrap items-center gap-1.5">
             {tags.map((t) => (
               <span key={t} className="paper-tag-chip">
-                {t}
+                #{t}
                 <button
                   type="button"
                   aria-label={`移除标签 ${t}`}
@@ -362,10 +417,10 @@ export function PageEditor({ page, pages, docTitle, metaEditable = false }: Page
               <button
                 type="button"
                 onClick={() => setAddingTag(true)}
-                className="flex h-6 items-center gap-1 rounded-chip border border-dashed border-paper-hairline-strong px-2 text-[12px] text-paper-ink-subtle transition-colors hover:border-paper-accent/60 hover:text-paper-accent"
+                className="flex h-[25px] items-center gap-1 rounded-chip border border-dashed border-paper-hairline-strong px-2 text-[12px] text-paper-ink-subtle transition-colors hover:border-paper-accent/60 hover:text-paper-accent"
               >
                 <Plus size={11} strokeWidth={2.25} aria-hidden />
-                标签
+                添加标签
               </button>
             )}
           </div>
@@ -383,37 +438,24 @@ export function PageEditor({ page, pages, docTitle, metaEditable = false }: Page
             onClose={() => setSuggest(null)}
           />
         )}
-      </div>
-      <footer className="mt-4 flex items-center gap-3 text-[13px] text-ink-subtle">
-        <span>{fmtWhen(page.updatedAt)}</span>
-        <span aria-hidden>·</span>
-        <span>{wordCount} 字</span>
-        {metaEditable ? (
-          <button
-            type="button"
-            title={confirmingDelete ? "再点一次确认删除" : "删除这篇笔记"}
-            onClick={() => void onDelete()}
-            className={`ml-auto flex h-8 items-center gap-1.5 rounded-btn text-[13px] font-medium transition-colors ${
-              confirmingDelete
-                ? "bg-error/12 px-2.5 text-error"
-                : "px-2.5 text-ink-tertiary hover:bg-error/10 hover:text-error"
-            }`}
-          >
-            <Trash2 size={14} strokeWidth={1.75} aria-hidden />
-            {confirmingDelete ? "确认删除？" : "删除"}
-          </button>
-        ) : (
-          page.tags.length > 0 && (
+      </article>
+
+      {!metaEditable && (
+        <footer className="mt-4 flex items-center gap-3 text-[12.5px] text-ink-subtle">
+          <span>{fmtWhen(page.updatedAt)}</span>
+          <span aria-hidden>·</span>
+          <span>{wordCount} 字</span>
+          {page.tags.length > 0 && (
             <span className="ml-auto flex items-center gap-1.5">
               {page.tags.map((t) => (
                 <span key={t} className="rounded-chip border border-hairline px-2 py-0.5 text-[11px] text-ink-subtle">
-                  {t}
+                  #{t}
                 </span>
               ))}
             </span>
-          )
-        )}
-      </footer>
+          )}
+        </footer>
+      )}
     </div>
   );
 }

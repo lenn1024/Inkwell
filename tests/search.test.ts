@@ -73,6 +73,21 @@ function makeDb(): Database.Database {
       tags TEXT NOT NULL DEFAULT '', pinned INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL, updated_at TEXT NOT NULL
     );
+    CREATE TABLE projects (
+      id TEXT PRIMARY KEY, name TEXT NOT NULL, repo_url TEXT NOT NULL,
+      homepage TEXT, description TEXT, language TEXT, stars INTEGER,
+      status TEXT NOT NULL DEFAULT 'watching', tags TEXT NOT NULL DEFAULT '',
+      notes TEXT, pinned INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+    );
+    CREATE TABLE gallery_images (
+      id TEXT PRIMARY KEY, title TEXT NOT NULL, file_path TEXT NOT NULL,
+      source_url TEXT, mime_type TEXT NOT NULL, width INTEGER, height INTEGER,
+      size_bytes INTEGER NOT NULL DEFAULT 0, dominant_color TEXT,
+      palette TEXT NOT NULL DEFAULT '[]', tags TEXT NOT NULL DEFAULT '',
+      notes TEXT, favorite INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+    );
   `);
   const addPage = (
     id: string,
@@ -106,6 +121,31 @@ function makeDb(): Database.Database {
   db.prepare(
     "INSERT INTO quotes(id, text, source, tags, pinned, created_at, updated_at) VALUES (?, ?, ?, ?, 0, ?, ?)",
   ).run("q1", "生活不是等待风暴过去，而是学会在雨中起舞。", "某书", "生活", "2026-12-23 00:43", "2026-12-23 00:43");
+  db.prepare(
+    "INSERT INTO projects(id, name, repo_url, description, language, stars, status, tags, notes, pinned, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 'watching', ?, ?, 0, ?, ?)",
+  ).run(
+    "p1",
+    "tiptap/tiptap",
+    "https://github.com/ueberdosis/tiptap",
+    "Headless editor framework",
+    "TypeScript",
+    28000,
+    "编辑器",
+    "适合本地知识库",
+    "2026-12-25 10:00",
+    "2026-12-25 10:00",
+  );
+  db.prepare(
+    "INSERT INTO gallery_images(id, title, file_path, mime_type, width, height, size_bytes, tags, notes, favorite, created_at, updated_at) VALUES (?, ?, ?, 'image/png', 1600, 900, 120000, ?, ?, 1, ?, ?)",
+  ).run(
+    "g1",
+    "京都雨夜街景",
+    "uploads/gallery/kyoto.png",
+    "摄影,夜景",
+    "冷暖对比很高级",
+    "2026-12-26 00:00",
+    "2026-12-26 00:00",
+  );
   return db;
 }
 
@@ -137,8 +177,8 @@ describe("searchAll（内存库集成）", () => {
     for (const h of hits) {
       expect(typeof h.id).toBe("string");
       expect(h.id.length).toBeGreaterThan(0);
-      // task / bookmark / quote 来自 SQLite 表，无 md 路径；其余命中应带 .md 路径
-      if (h.type !== "task" && h.type !== "bookmark" && h.type !== "quote") {
+      // task / bookmark / quote / project / gallery 来自 SQLite 表，无 md 路径；其余命中应带 .md 路径
+      if (h.type !== "task" && h.type !== "bookmark" && h.type !== "quote" && h.type !== "project" && h.type !== "gallery") {
         expect(h.path.endsWith(".md")).toBe(true);
       }
     }
@@ -154,6 +194,26 @@ describe("searchAll（内存库集成）", () => {
     expect(hit?.id).toBe("q1");
     expect(hit?.path).toBe("");
     expect(hit?.title).toContain("生活不是等待风暴过去");
+  });
+
+  it("开源项目命中带类型与项目名（无文件路径）", () => {
+    const db = makeDb();
+    const hits = searchAll("tiptap", 24, db);
+    const hit = hits.find((h) => h.type === "project");
+    expect(hit).toBeTruthy();
+    expect(hit?.id).toBe("p1");
+    expect(hit?.path).toBe("");
+    expect(hit?.title).toBe("tiptap/tiptap");
+  });
+
+  it("画廊图片命中带类型与标题（无文件路径）", () => {
+    const db = makeDb();
+    const hits = searchAll("京都", 24, db);
+    const hit = hits.find((h) => h.type === "gallery");
+    expect(hit).toBeTruthy();
+    expect(hit?.id).toBe("g1");
+    expect(hit?.path).toBe("");
+    expect(hit?.title).toBe("京都雨夜街景");
   });
 
   it("不存在的词无命中", () => {
