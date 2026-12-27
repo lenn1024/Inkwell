@@ -227,6 +227,85 @@ function migrate(db: Database.Database): void {
     `);
     db.prepare("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('version', '9')").run();
   }
+  if (current < 10) {
+    // v10：本地音乐播放器模块（music_folders 曲库目录 + music_tracks 音轨元数据）。
+    db.exec(/* sql */ `
+      CREATE TABLE IF NOT EXISTS music_folders (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        dir_path TEXT NOT NULL UNIQUE,
+        source_type TEXT NOT NULL DEFAULT 'local',
+        track_count INTEGER NOT NULL DEFAULT 0,
+        last_scanned_at TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS music_tracks (
+        id TEXT PRIMARY KEY,
+        folder_id TEXT,
+        title TEXT NOT NULL,
+        artist TEXT NOT NULL DEFAULT '',
+        album TEXT NOT NULL DEFAULT '',
+        file_path TEXT NOT NULL UNIQUE,
+        source_type TEXT NOT NULL DEFAULT 'local',
+        format TEXT NOT NULL DEFAULT '',
+        mime_type TEXT NOT NULL,
+        duration REAL,
+        size_bytes INTEGER NOT NULL DEFAULT 0,
+        cover_path TEXT,
+        dominant_color TEXT,
+        palette TEXT NOT NULL DEFAULT '[]',
+        lyrics TEXT,
+        favorite INTEGER NOT NULL DEFAULT 0,
+        play_count INTEGER NOT NULL DEFAULT 0,
+        last_played_at TEXT,
+        track_no INTEGER,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_music_tracks_folder ON music_tracks(folder_id);
+      CREATE INDEX IF NOT EXISTS idx_music_tracks_favorite ON music_tracks(favorite);
+      CREATE INDEX IF NOT EXISTS idx_music_tracks_album ON music_tracks(album);
+    `);
+    db.prepare("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('version', '10')").run();
+  }
+  if (current < 11) {
+    // v11：应用级持久化偏好表（主题选择等，重启/换端口/备份迁移后不丢失）。
+    db.exec(/* sql */ `
+      CREATE TABLE IF NOT EXISTS app_settings (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+      );
+    `);
+    db.prepare("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('version', '11')").run();
+  }
+  if (current < 12) {
+    // v12：诗词歌赋典藏模块（poetry_works 表：古诗 / 古词 / 古文 / 辞赋 / 元曲）。
+    db.exec(/* sql */ `
+      CREATE TABLE IF NOT EXISTS poetry_works (
+        id TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        subtitle TEXT NOT NULL DEFAULT '',
+        category TEXT NOT NULL DEFAULT 'shi',
+        dynasty TEXT NOT NULL DEFAULT '',
+        author TEXT NOT NULL DEFAULT '',
+        content TEXT NOT NULL,
+        highlight TEXT NOT NULL DEFAULT '',
+        notes TEXT NOT NULL DEFAULT '',
+        tags TEXT NOT NULL DEFAULT '',
+        layout TEXT NOT NULL DEFAULT 'horizontal',
+        pinned INTEGER NOT NULL DEFAULT 0,
+        favorite INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_poetry_category ON poetry_works(category);
+      CREATE INDEX IF NOT EXISTS idx_poetry_pinned ON poetry_works(pinned);
+      CREATE INDEX IF NOT EXISTS idx_poetry_favorite ON poetry_works(favorite);
+    `);
+    db.prepare("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('version', '12')").run();
+  }
 }
 
 /** FTS 同步：delete + insert（普通 FTS5 表，自带内容副本） */

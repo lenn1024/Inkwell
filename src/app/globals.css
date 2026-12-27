@@ -125,6 +125,7 @@
     color-scheme: dark;
   }
   html[data-theme="light"],
+  html[data-theme="nebula"],
   html[data-theme="sakura"] {
     color-scheme: light;
   }
@@ -492,6 +493,112 @@
 }
 .paper-tag-input::placeholder {
   color: var(--tl-paper-ink-subtle);
+}
+
+/* ============================================================
+   留声音乐播放器：黑胶自转 / 律动 EQ / 动态光场 / 滑块质感
+   ============================================================ */
+@keyframes music-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes music-eq-bounce {
+  0%,
+  100% {
+    height: 28%;
+  }
+  35% {
+    height: 100%;
+  }
+  65% {
+    height: 52%;
+  }
+}
+
+@keyframes music-aura-pulse {
+  0%,
+  100% {
+    transform: scale(0.98) rotate(0deg);
+  }
+  50% {
+    transform: scale(1.06) rotate(180deg);
+  }
+}
+
+@keyframes music-aura-drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(28px, -22px, 0) scale(1.08);
+  }
+}
+
+.music-spin-vinyl {
+  animation: music-spin 18s linear infinite;
+}
+
+.music-spin-slow {
+  animation: music-spin 14s linear infinite;
+}
+
+.music-eq-bar {
+  animation: music-eq-bounce 820ms ease-in-out infinite;
+}
+
+.music-aura-pulse {
+  animation: music-aura-pulse 12s ease-in-out infinite;
+}
+
+.music-aura-drift {
+  animation: music-aura-drift 16s ease-in-out infinite;
+}
+
+.music-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  background: var(--tl-ink);
+  border: 2px solid var(--tl-surface);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+  cursor: pointer;
+  transition: transform 140ms var(--tl-ease);
+}
+
+.music-range::-webkit-slider-thumb:hover {
+  transform: scale(1.2);
+}
+
+/* ============================================================
+   诗词歌赋 · 疑难古字朱砂细注音 (<ruby>)
+   ============================================================ */
+.poetry-ruby {
+  ruby-align: center;
+  ruby-position: over;
+  padding-inline: 0.04em;
+  border-radius: 3px;
+  transition: background-color 160ms var(--tl-ease);
+}
+.poetry-ruby:hover {
+  background-color: rgba(184, 59, 42, 0.08);
+}
+.poetry-ruby rt {
+  font-family: var(--font-ui);
+  font-size: 0.52em;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  line-height: 1.1;
+  color: rgba(168, 56, 40, 0.85);
+  user-select: none;
+  text-indent: 0;
 }
 
 /* 尊重减弱动效 */

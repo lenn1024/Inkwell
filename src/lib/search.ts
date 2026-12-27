@@ -9,7 +9,7 @@ import { quoteExcerpt } from "./quotes-core";
  * 返回扁平命中数组，调用方按 type 分组渲染。
  */
 
-export type SearchHitType = "note" | "task" | "bookmark" | "quote" | "project" | "gallery";
+export type SearchHitType = "note" | "task" | "bookmark" | "quote" | "project" | "gallery" | "music" | "poetry";
 
 export interface SearchHit {
   id: string;
@@ -107,6 +107,33 @@ export function searchAll(query: string, limit = 24, db: Database.Database = get
     )
     .all(pat, pat, pat, pat) as { id: string; title: string }[];
 
+  let music: { id: string; title: string; artist: string }[] = [];
+  try {
+    music = db
+      .prepare(
+        `SELECT id, title, artist FROM music_tracks
+         WHERE title LIKE ? ESCAPE '\\' OR artist LIKE ? ESCAPE '\\' OR album LIKE ? ESCAPE '\\'
+         ORDER BY favorite DESC, play_count DESC, updated_at DESC LIMIT 8`,
+      )
+      .all(pat, pat, pat) as { id: string; title: string; artist: string }[];
+  } catch {
+    /* 测试库若仅初始化旧 schema，忽略 music_tracks */
+  }
+
+  let poetry: { id: string; title: string; author: string; dynasty: string }[] = [];
+  try {
+    poetry = db
+      .prepare(
+        `SELECT id, title, author, dynasty FROM poetry_works
+         WHERE title LIKE ? ESCAPE '\\' OR author LIKE ? ESCAPE '\\' OR dynasty LIKE ? ESCAPE '\\'
+            OR content LIKE ? ESCAPE '\\' OR highlight LIKE ? ESCAPE '\\' OR tags LIKE ? ESCAPE '\\'
+         ORDER BY pinned DESC, favorite DESC, updated_at DESC LIMIT 8`,
+      )
+      .all(pat, pat, pat, pat, pat, pat) as { id: string; title: string; author: string; dynasty: string }[];
+  } catch {
+    /* 测试库若仅初始化旧 schema，忽略 poetry_works */
+  }
+
   const hits: SearchHit[] = pages.map((r) => ({
     id: r.id,
     type: (r.type as SearchHitType) ?? "note",
@@ -118,5 +145,22 @@ export function searchAll(query: string, limit = 24, db: Database.Database = get
   for (const q of quotes) hits.push({ id: q.id, type: "quote", title: quoteExcerpt(q.text), path: "" });
   for (const p of projects) hits.push({ id: p.id, type: "project", title: p.name, path: "" });
   for (const g of gallery) hits.push({ id: g.id, type: "gallery", title: g.title, path: "" });
+  for (const m of music) {
+    hits.push({
+      id: m.id,
+      type: "music",
+      title: m.artist ? `${m.title} — ${m.artist}` : m.title,
+      path: "",
+    });
+  }
+  for (const w of poetry) {
+    const by = [w.dynasty, w.author].filter(Boolean).join("·");
+    hits.push({
+      id: w.id,
+      type: "poetry",
+      title: by ? `${w.title}（${by}）` : w.title,
+      path: "",
+    });
+  }
   return hits;
 }

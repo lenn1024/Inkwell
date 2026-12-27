@@ -17,12 +17,14 @@ function formatBytes(n: number): string {
 
 const COUNT_ITEMS: Array<{ key: keyof DataStats["counts"]; label: string }> = [
   { key: "note", label: "笔记" },
+  { key: "poetry", label: "诗词歌赋" },
   { key: "quotes", label: "金词金句" },
   { key: "tasksOpen", label: "待办任务" },
   { key: "tasksDone", label: "已完成" },
   { key: "bookmarks", label: "收藏" },
   { key: "projects", label: "开源项目" },
   { key: "gallery", label: "画廊图片" },
+  { key: "music", label: "本地音乐" },
 ];
 
 export function SettingsBoard({ stats }: { stats: DataStats }) {
@@ -138,7 +140,7 @@ export function SettingsBoard({ stats }: { stats: DataStats }) {
           </button>
         </div>
 
-        <dl className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-7">
+        <dl className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
           {COUNT_ITEMS.map((item) => (
             <div
               key={item.key}

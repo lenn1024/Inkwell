@@ -2,11 +2,13 @@
 
 import * as React from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Bookmark, FolderGit2, Images, Keyboard, ListTodo, NotebookPen, PanelLeft, Quote } from "lucide-react";
+import { Bookmark, Disc3, Feather, FolderGit2, Images, Keyboard, ListTodo, NotebookPen, PanelLeft, Quote } from "lucide-react";
 import { Sidebar } from "./Sidebar";
 import { Topbar } from "./Topbar";
 import { ShortcutsDialog } from "./ShortcutsDialog";
 import { CommandPalette, type PaletteAction } from "@/components/palette/CommandPalette";
+import { MusicPlayerProvider } from "@/components/music/MusicPlayerContext";
+import { MiniPlayerDock } from "@/components/music/MiniPlayerDock";
 import { useGlobalHotkeys } from "@/lib/hotkeys";
 import { createNote } from "@/lib/actions/notes";
 import { useToast } from "@/components/ui/Toast";
@@ -97,10 +99,22 @@ export function AppShell({ children, indexCount = 0 }: { children: React.ReactNo
       run: () => router.push("/gallery?new=1"),
     },
     {
+      id: "new-poetry",
+      label: "录入诗词歌赋",
+      icon: <Feather size={16} strokeWidth={1.6} />,
+      run: () => router.push("/poetry?new=1"),
+    },
+    {
       id: "new-quote",
       label: "新建金句",
       icon: <Quote size={16} strokeWidth={1.6} />,
       run: () => router.push("/quotes?new=1"),
+    },
+    {
+      id: "import-music",
+      label: "导入本地音乐文件夹",
+      icon: <Disc3 size={16} strokeWidth={1.6} />,
+      run: () => router.push("/music?import=1"),
     },
     {
       id: "toggle-sidebar",
@@ -119,39 +133,42 @@ export function AppShell({ children, indexCount = 0 }: { children: React.ReactNo
   ];
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-canvas">
-      <div className="flex min-h-0 min-w-0 flex-1">
-        {/* 移动端抽屉遮罩 */}
-        {mobileOpen && (
-          <div
-            aria-hidden
-            onClick={() => setMobileOpen(false)}
-            className="fixed inset-0 z-30 animate-fade-in bg-black/50 backdrop-blur-[2px] md:hidden"
-          />
-        )}
+    <MusicPlayerProvider>
+      <div className="flex h-dvh flex-col overflow-hidden bg-canvas">
+        <div className="flex min-h-0 min-w-0 flex-1">
+          {/* 移动端抽屉遮罩 */}
+          {mobileOpen && (
+            <div
+              aria-hidden
+              onClick={() => setMobileOpen(false)}
+              className="fixed inset-0 z-30 animate-fade-in bg-black/50 backdrop-blur-[2px] md:hidden"
+            />
+          )}
 
-        <Sidebar
-          collapsed={collapsed}
-          mobileOpen={mobileOpen}
-          indexCount={indexCount}
-          creatingNote={creatingNote}
-          onNewNote={() => void newNote()}
-          onCloseMobile={() => setMobileOpen(false)}
-          onOpenShortcuts={() => setShortcutsOpen(true)}
-        />
-
-        <div className="studio-canvas flex min-h-0 min-w-0 flex-1 flex-col">
-          <Topbar
-            sidebarCollapsed={collapsed}
-            onToggleSidebar={toggleSidebar}
-            onOpenMobileNav={() => setMobileOpen(true)}
-            onOpenPalette={() => setPaletteOpen(true)}
+          <Sidebar
+            collapsed={collapsed}
+            mobileOpen={mobileOpen}
+            indexCount={indexCount}
+            creatingNote={creatingNote}
+            onNewNote={() => void newNote()}
+            onCloseMobile={() => setMobileOpen(false)}
+            onOpenShortcuts={() => setShortcutsOpen(true)}
           />
-          <main className="min-h-0 flex-1 overflow-y-auto">{children}</main>
+
+          <div className="studio-canvas flex min-h-0 min-w-0 flex-1 flex-col">
+            <Topbar
+              sidebarCollapsed={collapsed}
+              onToggleSidebar={toggleSidebar}
+              onOpenMobileNav={() => setMobileOpen(true)}
+              onOpenPalette={() => setPaletteOpen(true)}
+            />
+            <main className="min-h-0 flex-1 overflow-y-auto">{children}</main>
+          </div>
         </div>
+        <MiniPlayerDock />
+        <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} actions={paletteActions} />
+        <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
       </div>
-      <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} actions={paletteActions} />
-      <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
-    </div>
+    </MusicPlayerProvider>
   );
 }

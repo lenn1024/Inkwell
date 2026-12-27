@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { DATA_DIR, CONTENT_DIR, UPLOADS_DIR } from "./paths";
 import { getDb } from "./db";
+import { normalizeThemePref, type ThemePref } from "./theme";
 
 /** 设置页数据概况（服务端聚合，页面 force-dynamic） */
 export interface DataStats {
@@ -14,6 +15,8 @@ export interface DataStats {
     quotes: number;
     projects: number;
     gallery: number;
+    music: number;
+    poetry: number;
   };
   bytes: { db: number; content: number; uploads: number; total: number };
   mdFiles: number;
@@ -48,6 +51,34 @@ function fileSafeSize(abs: string): number {
   }
 }
 
+export function getAppSetting(key: string): string | null {
+  try {
+    const row = getDb()
+      .prepare("SELECT value FROM app_settings WHERE key = ?")
+      .get(key) as { value: string } | undefined;
+    return row?.value ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function setAppSetting(key: string, value: string): void {
+  const db = getDb();
+  db.exec("CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
+  db.prepare("INSERT OR REPLACE INTO app_settings(key, value) VALUES (?, ?)").run(key, value);
+}
+
+/** 读取持久化在 SQLite 中的外观主题偏好（未设置时返回 null，以便兼容旧 localStorage） */
+export function getSavedThemePrefRaw(): ThemePref | null {
+  const raw = getAppSetting("theme");
+  if (!raw) return null;
+  return normalizeThemePref(raw);
+}
+
+export function getSavedThemePref(): ThemePref {
+  return getSavedThemePrefRaw() ?? "dark";
+}
+
 export function getDataStats(): DataStats {
   const db = getDb();
   const byType = Object.fromEntries(
@@ -78,6 +109,13 @@ export function getDataStats(): DataStats {
     walk(CONTENT_DIR);
   }
 
+  let poetryCount = 0;
+  try {
+    poetryCount = (db.prepare("SELECT COUNT(*) AS n FROM poetry_works").get() as { n: number }).n;
+  } catch {
+    /* 兼容尚未重启的开发库 */
+  }
+
   return {
     dataDir: DATA_DIR,
     counts: {
@@ -88,6 +126,8 @@ export function getDataStats(): DataStats {
       quotes: (db.prepare("SELECT COUNT(*) AS n FROM quotes").get() as { n: number }).n,
       projects: (db.prepare("SELECT COUNT(*) AS n FROM projects").get() as { n: number }).n,
       gallery: (db.prepare("SELECT COUNT(*) AS n FROM gallery_images").get() as { n: number }).n,
+      music: (db.prepare("SELECT COUNT(*) AS n FROM music_tracks").get() as { n: number }).n,
+      poetry: poetryCount,
     },
     bytes: {
       db: dbBytes,

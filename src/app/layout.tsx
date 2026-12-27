@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import { Inter, JetBrains_Mono, Noto_Sans_SC, Noto_Serif_SC } from "next/font/google";
 import { ToastProvider } from "@/components/ui/Toast";
+import { getSavedThemePrefRaw } from "@/lib/settings";
 import "./globals.css";
+
+export const dynamic = "force-dynamic";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -40,23 +43,29 @@ export const metadata: Metadata = {
   applicationName: "Inkwell",
 };
 
-/** 首屏防闪烁：绘制前把生效主题落到 <html data-theme>（与 lib/theme.ts 同一套约定） */
-const THEME_INIT = `(function(){try{var t=localStorage.getItem("inkwell.theme");var p=(t==="light"||t==="nebula"||t==="sakura"||t==="system")?t:"dark";var r=p==="system"?(window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):p;document.documentElement.setAttribute("data-theme",r)}catch(e){}})()`;
+/** 首屏防闪烁：服务端 SQLite 优先，同步回写 localStorage 并在绘制前落到 <html data-theme> */
+function buildThemeInitScript(serverPref: string | null): string {
+  return `(function(){try{var s=${JSON.stringify(serverPref)};if(s){localStorage.setItem("inkwell.theme",s)}var t=s||localStorage.getItem("inkwell.theme");var p=(t==="light"||t==="nebula"||t==="sakura"||t==="system")?t:"dark";var r=p==="system"?(window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):p;document.documentElement.setAttribute("data-theme",r)}catch(e){}})()`;
+}
 
 export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const savedPref = getSavedThemePrefRaw();
+  const ssrTheme = savedPref && savedPref !== "system" ? savedPref : "dark";
+  const themeInit = buildThemeInitScript(savedPref);
+
   return (
     <html
       lang="zh-CN"
-      data-theme="dark"
+      data-theme={ssrTheme}
       suppressHydrationWarning
       className={`${inter.variable} ${jetbrainsMono.variable} ${notoSansSC.variable} ${notoSerifSC.variable}`}
     >
       <body className="font-ui antialiased">
-        <script dangerouslySetInnerHTML={{ __html: THEME_INIT }} />
+        <script dangerouslySetInnerHTML={{ __html: themeInit }} />
         <ToastProvider>{children}</ToastProvider>
       </body>
     </html>

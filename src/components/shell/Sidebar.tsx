@@ -9,11 +9,10 @@ import {
   applyThemePref,
   normalizeThemePref,
   RESOLVED_THEME_LABEL,
-  resolveTheme,
-  systemPrefersDark,
   THEME_KEY,
   type ResolvedTheme,
 } from "@/lib/theme";
+import { saveThemePrefAction } from "@/lib/actions/settings";
 import { cn } from "@/lib/utils";
 
 const THEME_CYCLE: ResolvedTheme[] = ["dark", "light", "nebula", "sakura"];
@@ -47,7 +46,7 @@ export function Sidebar({
   React.useEffect(() => {
     const sync = () => {
       const pref = normalizeThemePref(window.localStorage.getItem(THEME_KEY));
-      setResolvedTheme(resolveTheme(pref, systemPrefersDark()));
+      setResolvedTheme(applyThemePref(pref));
     };
     sync();
     // 监听其他标签页或设置页触发的属性变化
@@ -64,6 +63,7 @@ export function Sidebar({
     window.localStorage.setItem(THEME_KEY, next);
     applyThemePref(next);
     setResolvedTheme(next);
+    void saveThemePrefAction(next);
   }
 
   return (

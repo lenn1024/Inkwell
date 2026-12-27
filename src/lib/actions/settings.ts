@@ -7,11 +7,25 @@ import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { DATA_DIR } from "@/lib/paths";
 import { rebuildAll } from "@/lib/indexer";
+import { setAppSetting } from "@/lib/settings";
 import { parseZip } from "@/lib/zip";
+import type { ThemePref } from "@/lib/theme";
 import type { ActionResult } from "./pages";
 
 /** 导入时逐表合并的实体表（schema_meta / FTS 由重建索引处理） */
-const MERGE_TABLES = ["pages", "page_links", "tasks", "bookmarks", "quotes", "projects", "gallery_images"] as const;
+const MERGE_TABLES = [
+  "pages",
+  "page_links",
+  "tasks",
+  "bookmarks",
+  "quotes",
+  "projects",
+  "gallery_images",
+  "music_folders",
+  "music_tracks",
+  "poetry_works",
+  "app_settings",
+] as const;
 
 const DB_ENTRY = "app.db";
 const SKIP_ENTRIES = new Set(["app.db-wal", "app.db-shm", ".import-tmp.db"]);
@@ -21,6 +35,15 @@ export interface ImportResult {
   tables: number;
   hasDb: boolean;
   pages: number;
+}
+
+/** 持久化外观主题到 SQLite，重启服务或更换端口后依然记住 */
+export async function saveThemePrefAction(pref: ThemePref): Promise<ActionResult<void>> {
+  const parsed = z.enum(["dark", "light", "nebula", "sakura", "system"]).safeParse(pref);
+  if (!parsed.success) return { ok: false, error: "不支持的主题值" };
+  setAppSetting("theme", parsed.data);
+  revalidatePath("/", "layout");
+  return { ok: true };
 }
 
 /** 重建索引：文件即真相，索引可随时由文件重建 */

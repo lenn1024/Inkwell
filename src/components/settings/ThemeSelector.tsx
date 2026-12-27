@@ -12,6 +12,7 @@ import {
   THEME_PREFS,
   type ThemePref,
 } from "@/lib/theme";
+import { saveThemePrefAction } from "@/lib/actions/settings";
 import { cn } from "@/lib/utils";
 
 const PREF_META: Record<
@@ -40,10 +41,10 @@ const PREF_META: Record<
   },
   nebula: {
     icon: <Sparkles size={14} strokeWidth={1.7} aria-hidden />,
-    desc: "琥珀夜空",
-    bg: "#13110c",
-    card: "#221e17",
-    accent: "#b87314",
+    desc: "日落暖杏",
+    bg: "#faf2e8",
+    card: "#fffdf9",
+    accent: "#d46022",
   },
   sakura: {
     icon: <Flower2 size={14} strokeWidth={1.7} aria-hidden />,
@@ -66,7 +67,9 @@ export function ThemeSelector() {
   const [hydrated, setHydrated] = React.useState(false);
 
   React.useEffect(() => {
-    setPref(normalizeThemePref(window.localStorage.getItem(THEME_KEY)));
+    const initial = normalizeThemePref(window.localStorage.getItem(THEME_KEY));
+    setPref(initial);
+    applyThemePref(initial);
     setHydrated(true);
   }, []);
 
@@ -84,6 +87,7 @@ export function ThemeSelector() {
     setPref(next);
     window.localStorage.setItem(THEME_KEY, next);
     applyThemePref(next);
+    void saveThemePrefAction(next);
   }
 
   return (
