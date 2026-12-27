@@ -8,7 +8,7 @@ import { readPageFile } from "./content";
  * 应用内 CRUD 在写文件后同步更新索引（同一事务性的 action 内）。
  */
 declare global {
-  var __isle_db: Database.Database | undefined;
+  var __inkwell_db: Database.Database | undefined;
 }
 
 function createDb(): Database.Database {
@@ -21,10 +21,10 @@ function createDb(): Database.Database {
 }
 
 export function getDb(): Database.Database {
-  if (!globalThis.__isle_db) {
-    globalThis.__isle_db = createDb();
+  if (!globalThis.__inkwell_db) {
+    globalThis.__inkwell_db = createDb();
   }
-  return globalThis.__isle_db;
+  return globalThis.__inkwell_db;
 }
 
 /** 迁移：单用户本地系统，直接版本化 CREATE TABLE IF NOT EXISTS 即可 */

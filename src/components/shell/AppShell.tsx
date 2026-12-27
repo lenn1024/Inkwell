@@ -11,7 +11,7 @@ import { useGlobalHotkeys } from "@/lib/hotkeys";
 import { createNote } from "@/lib/actions/notes";
 import { useToast } from "@/components/ui/Toast";
 
-const SIDEBAR_KEY = "isle.sidebar.collapsed";
+const SIDEBAR_KEY = "inkwell.sidebar.collapsed";
 
 export function AppShell({ children, indexCount = 0 }: { children: React.ReactNode; indexCount?: number }) {
   const router = useRouter();

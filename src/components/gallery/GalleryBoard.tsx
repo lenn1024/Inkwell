@@ -34,7 +34,7 @@ import { cn } from "@/lib/utils";
 
 type GalleryLayout = "masonry" | "grid" | "dense";
 
-const LAYOUT_KEY = "isle.gallery.layout";
+const LAYOUT_KEY = "inkwell.gallery.layout";
 
 const ORIENTATION_TABS: Array<{ key: GalleryOrientation; label: string }> = [
   { key: "all", label: "全部画幅" },

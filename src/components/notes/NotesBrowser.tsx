@@ -20,7 +20,7 @@ export interface NotesBrowserProps {
 type SortKey = "updated" | "title";
 type LayoutMode = "grid" | "list";
 
-const LAYOUT_KEY = "isle.notes.layout";
+const LAYOUT_KEY = "inkwell.notes.layout";
 
 export function NotesBrowser({ notes, activeTag }: NotesBrowserProps) {
   const router = useRouter();

@@ -10,7 +10,7 @@
 export type ResolvedTheme = "dark" | "light" | "nebula" | "sakura";
 export type ThemePref = ResolvedTheme | "system";
 
-export const THEME_KEY = "isle.theme";
+export const THEME_KEY = "inkwell.theme";
 
 export const THEME_PREFS: ReadonlyArray<{ value: ThemePref; label: string }> = [
   { value: "dark", label: "深色" },
