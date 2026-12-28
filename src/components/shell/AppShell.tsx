@@ -9,13 +9,22 @@ import { ShortcutsDialog } from "./ShortcutsDialog";
 import { CommandPalette, type PaletteAction } from "@/components/palette/CommandPalette";
 import { MusicPlayerProvider } from "@/components/music/MusicPlayerContext";
 import { MiniPlayerDock } from "@/components/music/MiniPlayerDock";
+import type { InitialMusicPlayback } from "@/lib/music-playback";
 import { useGlobalHotkeys } from "@/lib/hotkeys";
 import { createNote } from "@/lib/actions/notes";
 import { useToast } from "@/components/ui/Toast";
 
 const SIDEBAR_KEY = "inkwell.sidebar.collapsed";
 
-export function AppShell({ children, indexCount = 0 }: { children: React.ReactNode; indexCount?: number }) {
+export function AppShell({
+  children,
+  indexCount = 0,
+  initialMusicPlayback = null,
+}: {
+  children: React.ReactNode;
+  indexCount?: number;
+  initialMusicPlayback?: InitialMusicPlayback | null;
+}) {
   const router = useRouter();
   const pathname = usePathname();
   const { toast } = useToast();
@@ -133,7 +142,7 @@ export function AppShell({ children, indexCount = 0 }: { children: React.ReactNo
   ];
 
   return (
-    <MusicPlayerProvider>
+    <MusicPlayerProvider initialPlayback={initialMusicPlayback}>
       <div className="flex h-dvh flex-col overflow-hidden bg-canvas">
         <div className="flex min-h-0 min-w-0 flex-1">
           {/* 移动端抽屉遮罩 */}

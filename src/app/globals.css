@@ -126,7 +126,8 @@
   }
   html[data-theme="light"],
   html[data-theme="nebula"],
-  html[data-theme="sakura"] {
+  html[data-theme="sakura"],
+  html[data-theme="celadon"] {
     color-scheme: light;
   }
 
@@ -599,6 +600,165 @@
   color: rgba(168, 56, 40, 0.85);
   user-select: none;
   text-indent: 0;
+}
+
+/* ============================================================
+   典藏双境 · 宋窑（曜夜建盏 tenmoku / 天青汝窑 celadon）
+   仅在对应 data-theme 生效，零影响其余四套经典主题
+   ============================================================ */
+
+/* 1) 画布：双光源展厅氛围光 + 极细单色矿釉微颗粒（消除梯度色带，赋予实体器物感） */
+html[data-theme="tenmoku"] .studio-canvas {
+  background-color: var(--tl-canvas);
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.84' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='0.036'/%3E%3C/svg%3E"),
+    var(--tl-ambient-glow);
+  background-attachment: fixed;
+}
+
+html[data-theme="celadon"] .studio-canvas {
+  background-color: var(--tl-canvas);
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.86' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='0.024'/%3E%3C/svg%3E"),
+    var(--tl-ambient-glow);
+  background-attachment: fixed;
+}
+
+/* 2) 雕塑卡片表面：顶缘釉光 + 鎏金/瓷白微反射 */
+html[data-theme="tenmoku"] .studio-card {
+  background-image: linear-gradient(180deg, rgba(242, 232, 208, 0.03) 0%, rgba(255, 255, 255, 0) 44%);
+  border-color: rgba(206, 226, 218, 0.1);
+}
+
+html[data-theme="celadon"] .studio-card {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.78) 0%, rgba(248, 251, 250, 0.98) 100%);
+  border-color: rgba(20, 56, 54, 0.095);
+}
+
+/* 3) 侧栏空间纵深、品牌篆印与鎏金翠青导航指示条 */
+html[data-theme="tenmoku"] .inkwell-sidebar {
+  background-image: linear-gradient(180deg, #0d1618 0%, #091012 56%, #070c0d 100%);
+  border-right-color: rgba(206, 226, 218, 0.1);
+}
+
+html[data-theme="celadon"] .inkwell-sidebar {
+  background-image: linear-gradient(180deg, #f3f8f6 0%, #eaf1ef 62%, #e4ece9 100%);
+  border-right-color: rgba(20, 56, 54, 0.1);
+}
+
+html[data-theme="tenmoku"] .inkwell-topbar {
+  background-color: rgba(8, 14, 15, 0.72);
+  border-bottom-color: rgba(206, 226, 218, 0.1);
+  box-shadow: inset 0 -1px 0 rgba(217, 174, 100, 0.06);
+}
+
+html[data-theme="celadon"] .inkwell-topbar {
+  background-color: rgba(232, 240, 238, 0.76);
+  border-bottom-color: rgba(20, 56, 54, 0.095);
+  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.55);
+}
+
+html[data-theme="tenmoku"] .inkwell-brand-seal {
+  background-image: linear-gradient(145deg, #219386 0%, #136159 100%);
+  box-shadow:
+    0 4px 14px -4px rgba(33, 147, 134, 0.6),
+    inset 0 0 0 1.5px rgba(235, 206, 148, 0.48);
+}
+
+html[data-theme="celadon"] .inkwell-brand-seal {
+  background-image: linear-gradient(145deg, #1d7f76 0%, #115650 100%);
+  box-shadow:
+    0 3px 10px -3px rgba(17, 86, 80, 0.45),
+    inset 0 0 0 1.5px rgba(246, 234, 204, 0.48);
+}
+
+html[data-theme="tenmoku"] .inkwell-active-rail {
+  background: linear-gradient(180deg, #62dcd0 0%, #d9ae64 100%);
+  box-shadow: 0 0 12px rgba(84, 209, 194, 0.55);
+}
+
+html[data-theme="celadon"] .inkwell-active-rail {
+  background: linear-gradient(180deg, #1a7c74 0%, #b88838 100%);
+  box-shadow: 0 0 8px rgba(26, 124, 116, 0.28);
+}
+
+/* 4) 宝石强调按钮釉层质感 + 深境月光翠文字高对比度优化 */
+html[data-theme="tenmoku"] .bg-accent {
+  background-image: linear-gradient(180deg, #219386 0%, #16756b 100%);
+  box-shadow:
+    0 4px 16px -4px rgba(27, 133, 122, 0.52),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+html[data-theme="tenmoku"] .bg-accent:hover {
+  background-image: linear-gradient(180deg, #28a698 0%, #1b857a 100%);
+}
+html[data-theme="tenmoku"] .text-accent,
+html[data-theme="tenmoku"] .hover\:text-accent:hover {
+  color: var(--tl-accent-text);
+}
+
+html[data-theme="celadon"] .bg-accent {
+  background-image: linear-gradient(180deg, #1d7f76 0%, #135c56 100%);
+  box-shadow:
+    0 4px 14px -4px rgba(20, 94, 88, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+html[data-theme="celadon"] .bg-accent:hover {
+  background-image: linear-gradient(180deg, #176e67 0%, #0f4c47 100%);
+}
+
+/* 5) 纸面区典藏质感：磁青玄笺（曜夜）与澄心素宣（天青） */
+html[data-theme="tenmoku"] .paper-sheet {
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='0.028'/%3E%3C/svg%3E"),
+    radial-gradient(68% 42% at 50% 0%, rgba(217, 174, 100, 0.068), transparent 68%);
+}
+html[data-theme="tenmoku"] .tiptap-prose blockquote {
+  border-left-color: var(--tl-gold);
+}
+html[data-theme="tenmoku"] .tiptap-prose a,
+html[data-theme="tenmoku"] .tiptap-prose [data-wikilink],
+html[data-theme="tenmoku"] .text-paper-accent {
+  color: var(--tl-paper-accent-text);
+}
+html[data-theme="tenmoku"] .tiptap-prose a {
+  border-bottom-color: color-mix(in oklab, var(--tl-paper-accent-text) 38%, transparent);
+}
+html[data-theme="tenmoku"] .tiptap-prose [data-wikilink] {
+  background: color-mix(in oklab, var(--tl-paper-accent-text) 12%, transparent);
+}
+html[data-theme="tenmoku"] .tiptap-prose [data-wikilink]:hover {
+  background: color-mix(in oklab, var(--tl-paper-accent-text) 20%, transparent);
+}
+html[data-theme="tenmoku"] .tiptap-prose [data-wikilink][data-resolved="ghost"] {
+  color: var(--tl-paper-ink-subtle);
+  background: transparent;
+}
+html[data-theme="tenmoku"] .tiptap-prose [data-wikilink][data-resolved="ghost"]:hover {
+  color: var(--tl-paper-accent-text);
+}
+html[data-theme="tenmoku"] .poetry-ruby rt {
+  color: rgba(238, 126, 102, 0.94);
+}
+html[data-theme="tenmoku"] .poetry-ruby:hover {
+  background-color: rgba(238, 126, 102, 0.14);
+}
+html[data-theme="tenmoku"] [class~="text-[#b83b2a]"],
+html[data-theme="tenmoku"] [class~="text-[#b83b2a]/85"],
+html[data-theme="tenmoku"] [class~="text-[#b83b2a]/80"] {
+  color: var(--tl-seal-ink);
+}
+html[data-theme="tenmoku"] [class~="border-[#b83b2a]/85"] {
+  border-color: rgba(232, 114, 91, 0.72);
+}
+
+html[data-theme="celadon"] .paper-sheet {
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.92' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='0.018'/%3E%3C/svg%3E"),
+    radial-gradient(72% 38% at 50% 0%, rgba(255, 253, 245, 0.85), transparent 70%);
+}
+html[data-theme="celadon"] .tiptap-prose blockquote {
+  border-left-color: var(--tl-gold);
 }
 
 /* 尊重减弱动效 */

@@ -65,7 +65,7 @@ powershell -ExecutionPolicy Bypass -File scripts\install-autostart.ps1
 | 模块 | 路由 | 说明 |
 | --- | --- | --- |
 | **全局搜索 & 命令面板** | `/search` / `⌘ K` | SQLite FTS5 trigram 全文检索 + 短查询 LIKE 降级，覆盖全部 8 类内容与快捷操作 |
-| **设置** | `/settings` | 4 套外观主题（深色 / 浅色 / 暖星云·日落暖杏 / 樱花粉 + 跟随系统，持久化于 SQLite 重启不丢）、本地数据统计、索引重建、zip 全量备份导出与合并恢复 |
+| **设置** | `/settings` | 6 套外观主题（典藏双境·宋窑「曜夜建盏 / 天青汝窑」+ 深色 / 浅色 / 暖星云·日落暖杏 / 樱花粉，均支持跟随系统昼夜切换并持久化于 SQLite 重启不丢）、本地数据统计、索引重建、zip 全量备份导出与合并恢复 |
 
 ## 快捷键
 
@@ -132,7 +132,7 @@ src/
 ├── app/            # 路由（(shell) 布局 + 8 大模块页面 + API 路由 + uploads 静态服务）
 ├── components/     # shell / notes / poetry / quotes / gallery / tasks / bookmarks / projects / music / settings / palette / ui
 ├── lib/            # content、db（v1–v12 迁移）、indexer、search、dlna、lyrics/cover-fetch、poetry-pinyin、markdown 扩展、actions
-└── styles/         # tokens.css（4 套主题设计令牌单一来源）
+└── styles/         # tokens.css（6 套主题设计令牌单一来源）
 scripts/            # seed.ts、reindex.ts、setup-local-domain.sh、Windows 自启动脚本
 tests/              # vitest 单元测试
 ```

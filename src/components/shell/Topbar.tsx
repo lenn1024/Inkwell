@@ -26,7 +26,7 @@ export function Topbar({
 
   return (
     <header
-      className="flex shrink-0 items-center gap-2 border-b border-hairline bg-canvas/75 px-3.5 backdrop-blur-md sm:px-5"
+      className="inkwell-topbar flex shrink-0 items-center gap-2 border-b border-hairline bg-canvas/75 px-3.5 backdrop-blur-md sm:px-5"
       style={{ height: "var(--tl-topbar-h)" }}
     >
       {/* 移动端抽屉触发 */}

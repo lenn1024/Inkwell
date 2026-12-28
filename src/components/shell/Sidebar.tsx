@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Flower2, Keyboard, Moon, Plus, Sparkles, Sun, X } from "lucide-react";
+import { Droplets, Eclipse, Flower2, Keyboard, Moon, Plus, Sparkles, Sun, X } from "lucide-react";
 import { NAV_SECTIONS, NAV_SETTINGS, type NavItem } from "./nav";
 import {
   applyThemePref,
@@ -15,13 +15,15 @@ import {
 import { saveThemePrefAction } from "@/lib/actions/settings";
 import { cn } from "@/lib/utils";
 
-const THEME_CYCLE: ResolvedTheme[] = ["dark", "light", "nebula", "sakura"];
+const THEME_CYCLE: ResolvedTheme[] = ["dark", "light", "nebula", "sakura", "tenmoku", "celadon"];
 
 const THEME_ICON: Record<ResolvedTheme, React.ReactNode> = {
   dark: <Moon size={15} strokeWidth={1.6} aria-hidden />,
   light: <Sun size={15} strokeWidth={1.6} aria-hidden />,
   nebula: <Sparkles size={15} strokeWidth={1.6} aria-hidden />,
   sakura: <Flower2 size={15} strokeWidth={1.6} aria-hidden />,
+  tenmoku: <Eclipse size={15} strokeWidth={1.6} aria-hidden />,
+  celadon: <Droplets size={15} strokeWidth={1.6} aria-hidden />,
 };
 
 export function Sidebar({
@@ -70,7 +72,7 @@ export function Sidebar({
     <aside
       data-collapsed={collapsed}
       className={cn(
-        "fixed inset-y-0 left-0 z-40 flex h-full shrink-0 flex-col border-r border-hairline bg-sidebar transition-[width,transform] duration-200 ease-quiet md:relative md:z-20 md:translate-x-0",
+        "inkwell-sidebar fixed inset-y-0 left-0 z-40 flex h-full shrink-0 flex-col border-r border-hairline bg-sidebar transition-[width,transform] duration-200 ease-quiet md:relative md:z-20 md:translate-x-0",
         mobileOpen ? "translate-x-0 shadow-overlay" : "-translate-x-full",
       )}
       style={{
@@ -87,7 +89,7 @@ export function Sidebar({
         >
           <span
             aria-hidden
-            className="flex size-7 shrink-0 items-center justify-center rounded-[8px] bg-accent font-serif text-[13px] font-semibold text-white shadow-sm ring-1 ring-white/15"
+            className="inkwell-brand-seal flex size-7 shrink-0 items-center justify-center rounded-[8px] bg-accent font-serif text-[13px] font-semibold text-white shadow-sm ring-1 ring-white/15"
           >
             墨
           </span>
@@ -220,7 +222,7 @@ function SidebarLink({ item, collapsed }: { item: NavItem; collapsed: boolean })
         {active && !collapsed && (
           <span
             aria-hidden
-            className="absolute top-2 bottom-2 left-0 w-[3px] rounded-r-full bg-accent"
+            className="inkwell-active-rail absolute top-2 bottom-2 left-0 w-[3px] rounded-r-full bg-accent"
           />
         )}
         <Icon

@@ -17,6 +17,7 @@ export function MiniPlayerDock() {
   const pathname = usePathname();
   const {
     currentTrack,
+    dockDismissed,
     isPlaying,
     currentTime,
     duration,
@@ -29,8 +30,8 @@ export function MiniPlayerDock() {
     dismissPlayer,
   } = useMusicPlayer();
 
-  // 在 /music 页面已有完整舞台，不重复显示迷你浮层
-  if (!currentTrack || pathname === "/music" || pathname.startsWith("/music/")) {
+  // 在 /music 页面已有完整舞台，或用户主动关闭迷你浮层/冷启动尚未开始播放时隐藏
+  if (!currentTrack || dockDismissed || pathname === "/music" || pathname.startsWith("/music/")) {
     return null;
   }
 

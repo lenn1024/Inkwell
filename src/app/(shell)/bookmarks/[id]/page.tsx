@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { getBookmarkById } from "@/lib/bookmarks";
+import { displayBookmarkTitle } from "@/lib/bookmarks-core";
 import { ReadingNotesEditor } from "@/components/bookmarks/ReadingNotesEditor";
 
 export const dynamic = "force-dynamic";
@@ -14,7 +15,9 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { id } = await params;
   const bookmark = getBookmarkById(id);
-  return { title: bookmark ? `${bookmark.title} · 阅读笔记` : "阅读笔记" };
+  return {
+    title: bookmark ? `${displayBookmarkTitle(bookmark.title, bookmark.url)} · 阅读笔记` : "阅读笔记",
+  };
 }
 
 export default async function ReadingNotesPage({ params }: { params: Promise<{ id: string }> }) {
@@ -40,6 +43,7 @@ export default async function ReadingNotesPage({ params }: { params: Promise<{ i
             id: bookmark.id,
             title: bookmark.title,
             url: bookmark.url,
+            description: bookmark.description,
             status: bookmark.status,
             tags: bookmark.tags,
             created_at: bookmark.created_at,

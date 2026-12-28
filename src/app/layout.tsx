@@ -45,7 +45,7 @@ export const metadata: Metadata = {
 
 /** 首屏防闪烁：服务端 SQLite 优先，同步回写 localStorage 并在绘制前落到 <html data-theme> */
 function buildThemeInitScript(serverPref: string | null): string {
-  return `(function(){try{var s=${JSON.stringify(serverPref)};if(s){localStorage.setItem("inkwell.theme",s)}var t=s||localStorage.getItem("inkwell.theme");var p=(t==="light"||t==="nebula"||t==="sakura"||t==="system")?t:"dark";var r=p==="system"?(window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):p;document.documentElement.setAttribute("data-theme",r)}catch(e){}})()`;
+  return `(function(){try{var s=${JSON.stringify(serverPref)};if(s){localStorage.setItem("inkwell.theme",s)}var t=s||localStorage.getItem("inkwell.theme");var p=(t==="light"||t==="nebula"||t==="sakura"||t==="tenmoku"||t==="celadon"||t==="system"||t==="song-system")?t:"dark";var d=window.matchMedia("(prefers-color-scheme: dark)").matches;var r=p==="system"?(d?"dark":"light"):p==="song-system"?(d?"tenmoku":"celadon"):p;document.documentElement.setAttribute("data-theme",r)}catch(e){}})()`;
 }
 
 export default function RootLayout({
@@ -54,7 +54,12 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   const savedPref = getSavedThemePrefRaw();
-  const ssrTheme = savedPref && savedPref !== "system" ? savedPref : "dark";
+  const ssrTheme =
+    savedPref === "system"
+      ? "dark"
+      : savedPref === "song-system"
+        ? "tenmoku"
+        : savedPref ?? "dark";
   const themeInit = buildThemeInitScript(savedPref);
 
   return (

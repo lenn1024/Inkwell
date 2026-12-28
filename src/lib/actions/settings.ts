@@ -39,7 +39,9 @@ export interface ImportResult {
 
 /** 持久化外观主题到 SQLite，重启服务或更换端口后依然记住 */
 export async function saveThemePrefAction(pref: ThemePref): Promise<ActionResult<void>> {
-  const parsed = z.enum(["dark", "light", "nebula", "sakura", "system"]).safeParse(pref);
+  const parsed = z
+    .enum(["dark", "light", "nebula", "sakura", "tenmoku", "celadon", "system", "song-system"])
+    .safeParse(pref);
   if (!parsed.success) return { ok: false, error: "不支持的主题值" };
   setAppSetting("theme", parsed.data);
   revalidatePath("/", "layout");

@@ -257,3 +257,172 @@ html[data-theme="sakura"] {
 
   --tl-scrollbar-hover: rgba(90, 40, 65, 0.28);
 }
+
+/* ============================================================
+   典藏双境 · 宋窑（深）：曜夜建盏 Tenmoku
+   宋代曜变天目黑釉 × 秘色翠青 × 22K 鎏金微芒 × 磁青玄笺
+   ============================================================ */
+html[data-theme="tenmoku"] {
+  --tl-canvas: #070c0d; /* 建窑玄铁黑釉，藏极轻松烟孔雀青底色 */
+  --tl-surface: #0f181a; /* 釉面主卡 */
+  --tl-surface-2: #152225; /* 抬升釉面 / 输入底 / 悬停 */
+  --tl-surface-3: #1b2b2f; /* 浮层 / 命令面板 */
+  --tl-surface-4: #22363b; /* 激活态 / 选中行 */
+  --tl-sidebar-bg: #0a1113; /* 侧栏深漆纵深层 */
+
+  /* 双光源博物馆展厅照明：左上曜变孔雀青微晕 + 右上金缮暖金余晖 */
+  --tl-ambient-glow:
+    radial-gradient(58% 44% at 30% -6%, rgba(42, 168, 152, 0.145), transparent 68%),
+    radial-gradient(46% 36% at 86% 2%, rgba(217, 174, 100, 0.085), transparent 66%),
+    radial-gradient(84% 28% at 50% 0%, rgba(92, 188, 184, 0.05), transparent 72%);
+
+  /* 釉面发丝线：冷青银光到鎏金亮边 */
+  --tl-hairline: rgba(196, 224, 218, 0.088);
+  --tl-hairline-strong: rgba(208, 228, 218, 0.16);
+  --tl-hairline-bright: rgba(226, 196, 140, 0.32);
+
+  /* 文字阶梯：温润月白宣丝（暖字配冷釉，久读不倦） */
+  --tl-ink: #f2ede2;
+  --tl-ink-muted: #cdc7ba;
+  --tl-ink-subtle: #8ea49f;
+  --tl-ink-tertiary: #637b76;
+
+  /* 宝石强调色：深窑孔雀青（配白字 ≥ 4.5:1），伴随鎏金与月光翠 */
+  --tl-accent: #1b857a;
+  --tl-accent-hover: #23998d;
+  --tl-focus: #4cc8b9;
+  --tl-accent-text: #54d1c2;
+  --tl-gold: #d9ae64;
+  --tl-gold-soft: rgba(217, 174, 100, 0.18);
+  --tl-seal-ink: #e8725b;
+
+  /* 矿物颜料语义色 */
+  --tl-success: #3ec48a;
+  --tl-warning: #e2ad4f;
+  --tl-error: #e56555;
+
+  --tl-urgent: #e56555;
+  --tl-high: #e2ad4f;
+  --tl-medium: #8ea49f;
+  --tl-low: #637b76;
+
+  /* 雕塑感高光与深邃影阶 */
+  --tl-overlay-highlight: rgba(217, 174, 100, 0.14);
+  --tl-card-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.44),
+    0 10px 26px -18px rgba(0, 0, 0, 0.7),
+    inset 0 1px 0 rgba(232, 206, 158, 0.095);
+
+  /* ---------- 纸面区：磁青玄笺（泥金乌丝栏 · 夜间零眩光） ---------- */
+  --tl-paper-bg: #0e1719;
+  --tl-paper-card: #152225;
+  --tl-paper-tint: #131f22;
+  --tl-paper-hairline: rgba(217, 174, 100, 0.165);
+  --tl-paper-hairline-strong: rgba(217, 174, 100, 0.31);
+  --tl-paper-ink: #f5efe2;
+  --tl-paper-body: #dfd8c9;
+  --tl-paper-ink-muted: #9eb2ad;
+  --tl-paper-ink-subtle: #6f8580;
+  --tl-paper-accent: #1d8a7e;
+  --tl-paper-accent-text: #57d1c2;
+  --tl-paper-selection: rgba(71, 199, 183, 0.28);
+  --tl-paper-highlight: rgba(217, 174, 100, 0.28);
+
+  --tl-shadow-paper:
+    0 32px 72px -20px rgba(0, 0, 0, 0.74),
+    0 0 0 1px rgba(217, 174, 100, 0.17),
+    inset 0 1px 0 rgba(235, 210, 160, 0.12);
+  --tl-shadow-toolbar:
+    0 10px 28px -8px rgba(0, 0, 0, 0.58),
+    0 0 0 1px rgba(217, 174, 100, 0.15);
+  --tl-shadow-overlay:
+    0 28px 64px -12px rgba(0, 0, 0, 0.78),
+    0 0 0 1px rgba(208, 228, 218, 0.14);
+  --tl-shadow-toast: 0 16px 40px -10px rgba(0, 0, 0, 0.68);
+
+  --tl-scrollbar-hover: rgba(217, 174, 100, 0.36);
+}
+
+/* ============================================================
+   典藏双境 · 宋窑（浅）：天青汝窑 Celadon
+   雨过天青云破处 × 澄心素宣 × 秘色石青 × 开片金丝
+   ============================================================ */
+html[data-theme="celadon"] {
+  --tl-canvas: #e6eeec; /* 雨过天青低饱和矿石釉雾底 */
+  --tl-surface: #f8fbfa; /* 透润青瓷白卡，告别刺眼纯白 */
+  --tl-surface-2: #dce7e4; /* 溪石湿釉次级面 */
+  --tl-surface-3: #fafdfc; /* 浮层青瓷琉璃面 */
+  --tl-surface-4: #cfe0dc; /* 激活态清釉池 */
+  --tl-sidebar-bg: #edf3f1; /* 侧栏晨雾青瓷层 */
+
+  /* 双光源画廊天光：左上雨过天青天窗 + 右上暖金宣纸漫反射 */
+  --tl-ambient-glow:
+    radial-gradient(62% 44% at 26% -6%, rgba(42, 148, 138, 0.115), transparent 68%),
+    radial-gradient(48% 36% at 84% 0%, rgba(206, 162, 86, 0.125), transparent 64%),
+    radial-gradient(76% 28% at 50% 0%, rgba(255, 255, 255, 0.56), transparent 72%);
+
+  /* 冰裂细纹发丝线 */
+  --tl-hairline: rgba(20, 52, 50, 0.09);
+  --tl-hairline-strong: rgba(20, 52, 50, 0.165);
+  --tl-hairline-bright: rgba(176, 127, 46, 0.34);
+
+  /* 松烟浓墨文字阶梯 */
+  --tl-ink: #12201f;
+  --tl-ink-muted: #2f4543;
+  --tl-ink-subtle: #4f6966;
+  --tl-ink-tertiary: #738d89;
+
+  /* 石青翠釉主强调色（配白字 6.0:1，浅底文字 5.8:1） */
+  --tl-accent: #176e67;
+  --tl-accent-hover: #115751;
+  --tl-focus: #176e67;
+  --tl-accent-text: #15665f;
+  --tl-gold: #b07f2e;
+  --tl-gold-soft: rgba(176, 127, 46, 0.14);
+  --tl-seal-ink: #b83b2a;
+
+  /* 宋画矿物颜料语义色 */
+  --tl-success: #1d7f57;
+  --tl-warning: #ad7414;
+  --tl-error: #bc3c2d;
+
+  --tl-urgent: #bc3c2d;
+  --tl-high: #ad7414;
+  --tl-medium: #58716e;
+  --tl-low: #859d99;
+
+  --tl-overlay-highlight: rgba(255, 255, 255, 0.92);
+  --tl-card-shadow:
+    0 1px 2px rgba(16, 46, 44, 0.055),
+    0 6px 18px -12px rgba(16, 46, 44, 0.11),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+
+  /* ---------- 纸面区：澄心素宣（暖象牙宣纸浮于冷天青书案之上） ---------- */
+  --tl-paper-bg: #fcf9f1;
+  --tl-paper-card: #ffffff;
+  --tl-paper-tint: #f2ede0;
+  --tl-paper-hairline: #e4dccb;
+  --tl-paper-hairline-strong: #ccbda1;
+  --tl-paper-ink: #162220;
+  --tl-paper-body: #2b3634;
+  --tl-paper-ink-muted: #616d68;
+  --tl-paper-ink-subtle: #8b9690;
+  --tl-paper-accent: #176a63;
+  --tl-paper-accent-text: #16655e;
+  --tl-paper-selection: #d2eae5;
+  --tl-paper-highlight: #f3e0a2;
+
+  --tl-shadow-paper:
+    0 28px 60px -22px rgba(18, 48, 46, 0.2),
+    0 2px 6px rgba(18, 48, 46, 0.06),
+    0 0 0 1px rgba(176, 127, 46, 0.14);
+  --tl-shadow-toolbar:
+    0 8px 24px -8px rgba(18, 48, 46, 0.14),
+    0 1px 3px rgba(18, 48, 46, 0.06);
+  --tl-shadow-overlay:
+    0 24px 54px -14px rgba(16, 46, 44, 0.22),
+    0 0 0 1px rgba(20, 52, 50, 0.1);
+  --tl-shadow-toast: 0 14px 36px -10px rgba(16, 46, 44, 0.18);
+
+  --tl-scrollbar-hover: rgba(20, 52, 50, 0.28);
+}

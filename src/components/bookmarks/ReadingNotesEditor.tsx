@@ -17,7 +17,7 @@ import { resetSaveIndicator, setSaveIndicator } from "@/lib/save-indicator";
 import { useGlobalHotkeys } from "@/lib/hotkeys";
 import { EditorToolbar } from "@/components/notes/EditorToolbar";
 import { useToast } from "@/components/ui/Toast";
-import { hostOf, type BookmarkRow } from "@/lib/bookmarks-core";
+import { displayBookmarkTitle, type BookmarkRow } from "@/lib/bookmarks-core";
 
 const AUTOSAVE_DELAY = 800;
 
@@ -30,12 +30,13 @@ export function ReadingNotesEditor({
   bookmark,
   initialNotes,
 }: {
-  bookmark: Pick<BookmarkRow, "id" | "title" | "url" | "status" | "tags" | "created_at">;
+  bookmark: Pick<BookmarkRow, "id" | "title" | "url" | "description" | "status" | "tags" | "created_at">;
   initialNotes: string;
 }) {
   const initialRef = React.useRef(initialNotes);
   const { toast } = useToast();
-  const [titleDraft, setTitleDraft] = React.useState(bookmark.title);
+  const displayTitle = displayBookmarkTitle(bookmark.title, bookmark.url);
+  const [titleDraft, setTitleDraft] = React.useState(displayTitle);
 
   React.useEffect(() => resetSaveIndicator, []);
 
@@ -109,8 +110,8 @@ export function ReadingNotesEditor({
 
   async function saveTitle() {
     const title = titleDraft.trim();
-    if (!title || title === bookmark.title) {
-      setTitleDraft(bookmark.title);
+    if (!title || title === displayTitle) {
+      setTitleDraft(displayTitle);
       return;
     }
     await updateBookmarkTitle({ id: bookmark.id, title });
@@ -129,7 +130,7 @@ export function ReadingNotesEditor({
               e.preventDefault();
               e.currentTarget.blur();
             } else if (e.key === "Escape") {
-              setTitleDraft(bookmark.title);
+              setTitleDraft(displayTitle);
               e.currentTarget.blur();
             }
           }}
@@ -137,19 +138,26 @@ export function ReadingNotesEditor({
           className="paper-title-input"
         />
 
-        <div className="mb-6 flex flex-wrap items-center gap-2 text-[12px] text-paper-ink-muted">
+        <div className="mb-4 flex flex-wrap items-center gap-2 text-[12px] text-paper-ink-muted">
           <a
             href={bookmark.url}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1 rounded-chip bg-paper-tint px-2 py-0.5 font-mono text-[11.5px] text-paper-accent transition-colors hover:bg-paper-hairline"
+            title={bookmark.url}
+            className="inline-flex items-center gap-1 rounded-chip bg-paper-tint px-2 py-0.5 text-[11.5px] text-paper-accent transition-colors hover:bg-paper-hairline"
           >
-            {hostOf(bookmark.url)}
+            访问原站
             <ExternalLink size={11} />
           </a>
           <span aria-hidden>·</span>
           <span>{bookmark.created_at.split(" ")[0]} 收藏</span>
         </div>
+
+        {bookmark.description && (
+          <p className="mb-6 rounded-[10px] border border-paper-hairline bg-paper-tint/70 px-3.5 py-2.5 text-[13.5px] leading-relaxed text-paper-ink-muted">
+            {bookmark.description}
+          </p>
+        )}
 
         <EditorToolbar editor={editor} />
         <EditorContent editor={editor} />

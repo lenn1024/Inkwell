@@ -149,8 +149,9 @@ export function MusicStudio({
 
   React.useEffect(() => {
     if (!currentTrack) return;
-    setTracks((prev) =>
-      prev.map((t) => {
+    setTracks((prev) => {
+      let changed = false;
+      const next = prev.map((t) => {
         if (t.id !== currentTrack.id) {
           // 同步同专辑已下载好的封面
           if (
@@ -159,6 +160,7 @@ export function MusicStudio({
             currentTrack.album &&
             t.album === currentTrack.album
           ) {
+            changed = true;
             return { ...t, cover_path: currentTrack.cover_path, dominant_color: null, palette: "[]" };
           }
           return t;
@@ -170,14 +172,16 @@ export function MusicStudio({
         ) {
           return t;
         }
+        changed = true;
         return {
           ...t,
           lyrics: currentTrack.lyrics,
           duration: currentTrack.duration,
           cover_path: currentTrack.cover_path,
         };
-      }),
-    );
+      });
+      return changed ? next : prev;
+    });
   }, [currentTrack]);
 
   React.useEffect(() => {

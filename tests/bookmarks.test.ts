@@ -1,16 +1,21 @@
 import { describe, expect, it } from "vitest";
 import MarkdownIt from "markdown-it";
 import {
+  displayBookmarkTitle,
   extractHighlights,
   faviconHref,
   hostOf,
+  isDomainLike,
   nextStatus,
   nextStatusLabel,
   normalizeBookmarkUrl,
   parseBookmarkStatus,
+  siteNameFromUrl,
   tagsFromString,
   tagsToString,
+  trimSummary,
 } from "../src/lib/bookmarks-core";
+import { extractBookmarkMetaFromHtml } from "../src/lib/metadata-fetch";
 import { highlightIt } from "../src/lib/markdown/highlight-it";
 
 describe("tagsFromString / tagsToString", () => {
@@ -141,5 +146,72 @@ describe("highlight-it（markdown-it 插件）", () => {
     expect(md.renderInline('=="<b>"==')).toBe(
       '<mark data-paper-highlight="true">&quot;&lt;b&gt;&quot;</mark>',
     );
+  });
+});
+
+describe("站点名称与 ~200 字简介提取", () => {
+  it("识别裸域名并转换为友好站点名", () => {
+    expect(isDomainLike("ippure.com")).toBe(true);
+    expect(isDomainLike("www.github.com")).toBe(true);
+    expect(isDomainLike("少数派")).toBe(false);
+    expect(siteNameFromUrl("https://www.zhihu.com/question/123")).toBe("知乎");
+    expect(siteNameFromUrl("https://ippure.com")).toBe("IPPure");
+    expect(siteNameFromUrl("https://cool-design-tools.io")).toBe("Cool Design Tools");
+    expect(displayBookmarkTitle("ippure.com", "https://ippure.com")).toBe("IPPure");
+    expect(displayBookmarkTitle("少数派", "https://sspai.com")).toBe("少数派");
+  });
+
+  it("优先提取站点名并从 meta description 与正文合成约 200 字简介", () => {
+    const html = `
+      <html>
+        <head>
+          <meta property="og:site_name" content="少数派" />
+          <title>少数派 - 高效工作，品质生活</title>
+          <meta name="description" content="少数派致力于更好地运用数字产品或科学方法，帮助用户提升工作效率和生活品质。" />
+        </head>
+        <body>
+          <main>
+            <p>这里汇聚了来自各行业创作者的深度评测、效率工具指南、工作流实践与数字生活观察，帮助你发现真正好用的软件与硬件。</p>
+            <p>无论是 macOS、Windows 还是移动端应用，你都能在这里找到系统化的教程与真实使用体验，减少踩坑成本。</p>
+          </main>
+        </body>
+      </html>
+    `;
+    const meta = extractBookmarkMetaFromHtml(html, "https://sspai.com/");
+    expect(meta.title).toBe("少数派");
+    expect(meta.description).toBeTruthy();
+    expect(meta.description!.length).toBeGreaterThanOrEqual(80);
+    expect(meta.description!.length).toBeLessThanOrEqual(235);
+    expect(meta.description).toContain("高效工作");
+  });
+
+  it("当 og:site_name 为裸域名时自动忽略并从 <title> 提取站点名", () => {
+    const html = `
+      <html>
+        <head>
+          <meta property="og:site_name" content="example.com" />
+          <title>星尘书签 - 专注信息整理的个人阅读工具</title>
+        </head>
+        <body>
+          <article>
+            <p>星尘书签是一款本地优先的网页收藏与稍后读工具，支持自动抓取网页简介、离线阅读笔记以及全文检索功能，适合长期沉淀高质量资料。</p>
+          </article>
+        </body>
+      </html>
+    `;
+    const meta = extractBookmarkMetaFromHtml(html, "https://example.com/");
+    expect(meta.title).toBe("星尘书签");
+    expect(meta.description).toContain("本地优先");
+  });
+
+  it("trimSummary 在 200 字附近按句尾自然截断", () => {
+    const longText =
+      "第一句介绍了这个网站的核心定位与主要服务对象，让用户一眼看懂它的用途。" +
+      "第二句进一步补充了它的特色功能，包括全平台同步、开放接口、丰富的插件生态以及极快的响应速度。" +
+      "第三句描述了社区生态与文档体系，帮助新手快速上手并解决日常使用中的各类问题。" +
+      "第四句写的是非常靠后的补充细节，用于测试超出两百字上限后是否会在合适标点位置自然收尾而不会生硬截断。";
+    const summary = trimSummary(longText, 200, 230);
+    expect(summary.length).toBeLessThanOrEqual(230);
+    expect(summary.endsWith("。") || summary.endsWith("…")).toBe(true);
   });
 });

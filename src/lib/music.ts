@@ -5,6 +5,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { getDb } from "./db";
 import { nowIso } from "./content";
 import { UPLOADS_DIR } from "./paths";
+import { getAppSetting, setAppSetting } from "./settings";
 import { sniffGalleryExt } from "./gallery-core";
 import {
   getAudioExtInfo,
@@ -12,6 +13,13 @@ import {
   type MusicFolderRow,
   type MusicTrackRow,
 } from "./music-core";
+import {
+  clampPlaybackTime,
+  MUSIC_PLAYBACK_SETTING_KEY,
+  parseSavedPlayback,
+  type InitialMusicPlayback,
+  type SavedMusicPlayback,
+} from "./music-playback";
 import { parseAudioFileMetadata } from "./music-tags";
 
 export type { MusicFolderRow, MusicTrackRow } from "./music-core";
@@ -404,6 +412,37 @@ export function refreshFolderTrackCount(folderId: string | null): void {
     nowIso(),
     folderId,
   );
+}
+
+/** 读取上次持久化在 SQLite 中的播放歌曲与进度（若曲目已被删除则返回 null） */
+export function getSavedMusicPlayback(): InitialMusicPlayback | null {
+  const saved = parseSavedPlayback(getAppSetting(MUSIC_PLAYBACK_SETTING_KEY));
+  if (!saved) return null;
+  const track = getMusicTrackById(saved.trackId);
+  if (!track) return null;
+  const effectiveDuration = track.duration && track.duration > 0 ? track.duration : saved.duration;
+  return {
+    trackId: track.id,
+    currentTime: clampPlaybackTime(saved.currentTime, effectiveDuration),
+    duration: effectiveDuration,
+    updatedAt: saved.updatedAt,
+    track,
+  };
+}
+
+/** 持久化上次播放的歌曲与进度到 SQLite app_settings */
+export function saveMusicPlayback(state: SavedMusicPlayback | null): void {
+  if (!state) {
+    setAppSetting(MUSIC_PLAYBACK_SETTING_KEY, "");
+    return;
+  }
+  const clean: SavedMusicPlayback = {
+    trackId: state.trackId,
+    currentTime: clampPlaybackTime(state.currentTime, state.duration),
+    duration: Number.isFinite(state.duration) && state.duration > 0 ? Math.round(state.duration * 10) / 10 : 0,
+    updatedAt: Number.isFinite(state.updatedAt) && state.updatedAt > 0 ? state.updatedAt : Date.now(),
+  };
+  setAppSetting(MUSIC_PLAYBACK_SETTING_KEY, JSON.stringify(clean));
 }
 
 /** 验证本地音频路径位于已注册的本地文件夹内（安全校验） */

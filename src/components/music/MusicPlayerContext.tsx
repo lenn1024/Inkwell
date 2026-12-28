@@ -15,6 +15,14 @@ import { extractFromImageUrl } from "@/components/gallery/palette";
 import { useToast } from "@/components/ui/Toast";
 import type { DlnaDevice, DlnaPlaybackStatus } from "@/lib/dlna";
 import { evaluateDlnaProgress } from "@/lib/dlna-sync";
+import {
+  clampPlaybackTime,
+  MUSIC_PLAYBACK_STORAGE_KEY,
+  parseSavedPlayback,
+  pickNewerPlayback,
+  type InitialMusicPlayback,
+  type SavedMusicPlayback,
+} from "@/lib/music-playback";
 
 const VOLUME_KEY = "inkwell.music.volume";
 const REPEAT_KEY = "inkwell.music.repeat";
@@ -37,6 +45,7 @@ type AudioElWithOutput = HTMLAudioElement & {
 export interface MusicPlayerContextValue {
   queue: MusicTrackRow[];
   currentTrack: MusicTrackRow | null;
+  dockDismissed: boolean;
   isPlaying: boolean;
   isLoading: boolean;
   currentTime: number;
@@ -102,8 +111,21 @@ interface WebAudioGraph {
   analyser: AnalyserNode;
 }
 
-export function MusicPlayerProvider({ children }: { children: React.ReactNode }) {
+export function MusicPlayerProvider({
+  children,
+  initialPlayback = null,
+}: {
+  children: React.ReactNode;
+  initialPlayback?: InitialMusicPlayback | null;
+}) {
   const { toast } = useToast();
+  const initialDuration = initialPlayback
+    ? initialPlayback.track.duration && initialPlayback.track.duration > 0
+      ? initialPlayback.track.duration
+      : initialPlayback.duration
+    : 0;
+  const initialTime = initialPlayback ? clampPlaybackTime(initialPlayback.currentTime, initialDuration) : 0;
+
   const audioRef = React.useRef<HTMLAudioElement | null>(null);
   const graphRef = React.useRef<WebAudioGraph | null>(null);
   const paletteCacheRef = React.useRef<Map<string, [string, string, string]>>(new Map());
@@ -113,12 +135,18 @@ export function MusicPlayerProvider({ children }: { children: React.ReactNode })
   const coverAttemptedRef = React.useRef<Set<string>>(new Set());
   const coverInFlightRef = React.useRef<Map<string, Promise<{ coverPath: string; updatedTrackIds: string[] } | null>>>(new Map());
 
-  const [queue, setQueueState] = React.useState<MusicTrackRow[]>([]);
-  const [currentTrack, setCurrentTrack] = React.useState<MusicTrackRow | null>(null);
+  const [queue, setQueueState] = React.useState<MusicTrackRow[]>(() =>
+    initialPlayback ? [initialPlayback.track] : [],
+  );
+  const [currentTrack, setCurrentTrack] = React.useState<MusicTrackRow | null>(
+    () => initialPlayback?.track ?? null,
+  );
+  // 冷启动恢复到暂停态时，非音乐页默认不弹出浮层；点击播放或切歌后显示
+  const [dockDismissed, setDockDismissed] = React.useState<boolean>(() => Boolean(initialPlayback));
   const [isPlaying, setIsPlaying] = React.useState(false);
   const [isLoading, setIsLoading] = React.useState(false);
-  const [currentTime, setCurrentTime] = React.useState(0);
-  const [duration, setDuration] = React.useState(0);
+  const [currentTime, setCurrentTime] = React.useState(initialTime);
+  const [duration, setDuration] = React.useState(initialDuration);
   const [volume, setVolumeState] = React.useState(0.85);
   const [muted, setMuted] = React.useState(false);
   const [shuffle, setShuffle] = React.useState(false);
@@ -141,6 +169,15 @@ export function MusicPlayerProvider({ children }: { children: React.ReactNode })
   queueRef.current = queue;
   const currentTrackRef = React.useRef(currentTrack);
   currentTrackRef.current = currentTrack;
+  const currentTimeRef = React.useRef(currentTime);
+  currentTimeRef.current = currentTime;
+  const durationRef = React.useRef(duration);
+  durationRef.current = duration;
+  const pendingRestoreTimeRef = React.useRef<number | null>(initialTime > 0 ? initialTime : null);
+  const pendingRestoreTrackRef = React.useRef<SavedMusicPlayback | null>(null);
+  const lastLocalSaveAtRef = React.useRef(0);
+  const lastServerSaveAtRef = React.useRef(0);
+  const lastSavedSigRef = React.useRef("");
   const shuffleRef = React.useRef(shuffle);
   shuffleRef.current = shuffle;
   const repeatRef = React.useRef(repeat);
@@ -156,7 +193,111 @@ export function MusicPlayerProvider({ children }: { children: React.ReactNode })
   const dlnaAdvancingRef = React.useRef(false);
   const dlnaVolTimerRef = React.useRef<number | undefined>(undefined);
 
-  // 从 localStorage 恢复偏好
+  // 将当前播放曲目与进度写入 localStorage（高频）+ SQLite（低频/关键事件/页面卸载 beacon）
+  const persistPlayback = React.useCallback(
+    (opts?: {
+      forceServer?: boolean;
+      beacon?: boolean;
+      trackOverride?: MusicTrackRow | null;
+      timeOverride?: number;
+      durationOverride?: number;
+    }) => {
+      const track = opts?.trackOverride !== undefined ? opts.trackOverride : currentTrackRef.current;
+      if (!track) return;
+
+      const dur =
+        opts?.durationOverride !== undefined
+          ? opts.durationOverride
+          : durationRef.current || track.duration || 0;
+      const rawTime = opts?.timeOverride !== undefined ? opts.timeOverride : currentTimeRef.current;
+      const clamped = clampPlaybackTime(rawTime, dur);
+      const now = Date.now();
+      const forceServer = Boolean(opts?.forceServer || opts?.beacon);
+      const sig = `${track.id}@${Math.round(clamped * 2)}`;
+
+      if (!forceServer && sig === lastSavedSigRef.current) return;
+
+      const payload: SavedMusicPlayback = {
+        trackId: track.id,
+        currentTime: clamped,
+        duration: Number.isFinite(dur) && dur > 0 ? Math.round(dur * 10) / 10 : 0,
+        updatedAt: now,
+      };
+
+      // 1) localStorage：普通播放 1s 节流，关键事件立即落盘
+      if (forceServer || now - lastLocalSaveAtRef.current >= 1000) {
+        lastLocalSaveAtRef.current = now;
+        lastSavedSigRef.current = sig;
+        try {
+          window.localStorage.setItem(MUSIC_PLAYBACK_STORAGE_KEY, JSON.stringify(payload));
+        } catch {
+          /* ignore */
+        }
+      }
+
+      // 2) SQLite app_settings：普通播放 5s 节流，切歌/暂停/拖动/卸载立即落盘
+      if (forceServer || now - lastServerSaveAtRef.current >= 5000) {
+        lastServerSaveAtRef.current = now;
+        const body = JSON.stringify(payload);
+        if (opts?.beacon && typeof navigator !== "undefined" && typeof navigator.sendBeacon === "function") {
+          try {
+            const blob = new Blob([body], { type: "application/json" });
+            navigator.sendBeacon("/api/music/playback", blob);
+            return;
+          } catch {
+            /* fall through to keepalive fetch */
+          }
+        }
+        void fetch("/api/music/playback", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body,
+          keepalive: true,
+        }).catch(() => {
+          /* ignore */
+        });
+      }
+    },
+    [],
+  );
+
+  const clearPersistedPlayback = React.useCallback(() => {
+    lastSavedSigRef.current = "";
+    try {
+      window.localStorage.removeItem(MUSIC_PLAYBACK_STORAGE_KEY);
+    } catch {
+      /* ignore */
+    }
+    void fetch("/api/music/playback", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ clear: true }),
+      keepalive: true,
+    }).catch(() => {
+      /* ignore */
+    });
+  }, []);
+
+  // 为恢复的曲目预装载 <audio> 元数据（不自动发声，待用户点击播放即可无缝续播）
+  const primeRestoredAudio = React.useCallback((track: MusicTrackRow, targetTime: number) => {
+    const el = audioRef.current;
+    if (!el) return;
+    pendingRestoreTimeRef.current = targetTime > 0 ? targetTime : null;
+    if (el.getAttribute("data-track-id") !== track.id) {
+      el.src = musicStreamHref(track.id);
+      el.setAttribute("data-track-id", track.id);
+      el.load();
+    } else if (el.readyState >= 1 && targetTime > 0) {
+      try {
+        el.currentTime = targetTime;
+        pendingRestoreTimeRef.current = null;
+      } catch {
+        /* wait for loadedmetadata */
+      }
+    }
+  }, []);
+
+  // 从 localStorage 恢复偏好 + 裁决 localStorage 与服务端 SQLite 的最新播放断点
   React.useEffect(() => {
     try {
       const v = Number(window.localStorage.getItem(VOLUME_KEY));
@@ -167,10 +308,101 @@ export function MusicPlayerProvider({ children }: { children: React.ReactNode })
       if (s === "1") setShuffle(true);
       const eq = window.localStorage.getItem(EQ_KEY) as EqPresetId | null;
       if (eq && EQ_PRESETS.some((p) => p.id === eq)) setEqPresetState(eq);
+
+      const localSaved = parseSavedPlayback(window.localStorage.getItem(MUSIC_PLAYBACK_STORAGE_KEY));
+      const serverSaved: SavedMusicPlayback | null = initialPlayback
+        ? {
+            trackId: initialPlayback.trackId,
+            currentTime: initialTime,
+            duration: initialDuration,
+            updatedAt: initialPlayback.updatedAt,
+          }
+        : null;
+      const winner = pickNewerPlayback(serverSaved, localSaved);
+
+      if (winner) {
+        if (initialPlayback && winner.trackId === initialPlayback.trackId) {
+          const t = clampPlaybackTime(winner.currentTime, initialDuration || winner.duration);
+          setCurrentTime(t);
+          currentTimeRef.current = t;
+          primeRestoredAudio(initialPlayback.track, t);
+          // 将较新的服务端记录同步回 localStorage
+          if (!localSaved || serverSaved && serverSaved.updatedAt > localSaved.updatedAt) {
+            window.localStorage.setItem(MUSIC_PLAYBACK_STORAGE_KEY, JSON.stringify(winner));
+          }
+        } else if (localSaved && winner === localSaved) {
+          // localStorage 里有更新的曲目断点（如服务重启前 beacon 尚未落盘），待曲库加载时自动恢复
+          pendingRestoreTrackRef.current = localSaved;
+          if (initialPlayback) {
+            primeRestoredAudio(initialPlayback.track, initialTime);
+          }
+        }
+      }
+
+      // 兜底：若 SSR 命中了静态壳缓存，冷启动后再向 /api/music/playback 校验一次最新断点
+      const localTs = localSaved?.updatedAt ?? 0;
+      const serverTs = initialPlayback?.updatedAt ?? 0;
+      const knownTs = Math.max(localTs, serverTs);
+      void fetch("/api/music/playback", { cache: "no-store" })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((json: { ok?: boolean; data?: InitialMusicPlayback | null } | null) => {
+          const remote = json?.ok ? json.data : null;
+          if (!remote || !remote.track) return;
+          // 仅在尚未主动播放且服务端记录更新时同步
+          if (audioRef.current && !audioRef.current.paused) return;
+          if (remote.updatedAt <= knownTs && currentTrackRef.current) return;
+          const dur =
+            remote.track.duration && remote.track.duration > 0 ? remote.track.duration : remote.duration;
+          const t = clampPlaybackTime(remote.currentTime, dur);
+          setCurrentTrack(remote.track);
+          currentTrackRef.current = remote.track;
+          setDuration(dur);
+          durationRef.current = dur;
+          setCurrentTime(t);
+          currentTimeRef.current = t;
+          setQueueState((prev) => (prev.length === 0 ? [remote.track] : prev));
+          primeRestoredAudio(remote.track, t);
+          try {
+            window.localStorage.setItem(
+              MUSIC_PLAYBACK_STORAGE_KEY,
+              JSON.stringify({
+                trackId: remote.trackId,
+                currentTime: t,
+                duration: dur,
+                updatedAt: remote.updatedAt,
+              }),
+            );
+          } catch {
+            /* ignore */
+          }
+        })
+        .catch(() => {
+          /* ignore */
+        });
     } catch {
       /* ignore */
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // 页面切后台、刷新、关闭或重启前通过 sendBeacon 落盘精确秒数
+  React.useEffect(() => {
+    const flushOnLeave = () => {
+      if (!currentTrackRef.current) return;
+      persistPlayback({ forceServer: true, beacon: true });
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") flushOnLeave();
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("pagehide", flushOnLeave);
+    window.addEventListener("beforeunload", flushOnLeave);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("pagehide", flushOnLeave);
+      window.removeEventListener("beforeunload", flushOnLeave);
+    };
+  }, [persistPlayback]);
 
   // 应用 EQ 参数到 Web Audio 滤波器
   const applyEqToGraph = React.useCallback((presetId: EqPresetId) => {
@@ -307,15 +539,43 @@ export function MusicPlayerProvider({ children }: { children: React.ReactNode })
   }, [extractedPalette, currentTrack]);
 
   const syncTrack = React.useCallback((patch: Partial<MusicTrackRow> & { id: string }) => {
-    setQueueState((prev) => prev.map((t) => (t.id === patch.id ? { ...t, ...patch } : t)));
-    setCurrentTrack((prev) => (prev && prev.id === patch.id ? { ...prev, ...patch } : prev));
+    const patchKeys = Object.keys(patch) as Array<keyof MusicTrackRow>;
+    setQueueState((prev) => {
+      let changed = false;
+      const next = prev.map((t) => {
+        if (t.id !== patch.id) return t;
+        if (!patchKeys.some((k) => t[k] !== patch[k])) return t;
+        changed = true;
+        return { ...t, ...patch };
+      });
+      return changed ? next : prev;
+    });
+    setCurrentTrack((prev) => {
+      if (!prev || prev.id !== patch.id) return prev;
+      if (!patchKeys.some((k) => prev[k] !== patch[k])) return prev;
+      return { ...prev, ...patch };
+    });
   }, []);
 
   const syncTracksBatch = React.useCallback((ids: string[], patch: Partial<MusicTrackRow>) => {
     if (ids.length === 0) return;
     const idSet = new Set(ids);
-    setQueueState((prev) => prev.map((t) => (idSet.has(t.id) ? { ...t, ...patch } : t)));
-    setCurrentTrack((prev) => (prev && idSet.has(prev.id) ? { ...prev, ...patch } : prev));
+    const patchKeys = Object.keys(patch) as Array<keyof MusicTrackRow>;
+    setQueueState((prev) => {
+      let changed = false;
+      const next = prev.map((t) => {
+        if (!idSet.has(t.id)) return t;
+        if (!patchKeys.some((k) => t[k] !== patch[k])) return t;
+        changed = true;
+        return { ...t, ...patch };
+      });
+      return changed ? next : prev;
+    });
+    setCurrentTrack((prev) => {
+      if (!prev || !idSet.has(prev.id)) return prev;
+      if (!patchKeys.some((k) => prev[k] !== patch[k])) return prev;
+      return { ...prev, ...patch };
+    });
   }, []);
 
   // 自动联网检索并下载真实高清专辑封面（按专辑/曲目去重，一次下载同步更新同专辑全部曲目）
@@ -546,11 +806,25 @@ export function MusicPlayerProvider({ children }: { children: React.ReactNode })
   // 切歌核心方法（自动适配本机播放 / 小爱音箱 DLNA 投屏）
   const loadAndPlay = React.useCallback(
     (track: MusicTrackRow) => {
+      pendingRestoreTimeRef.current = null;
+      pendingRestoreTrackRef.current = null;
+      setDockDismissed(false);
       setCurrentTrack(track);
+      currentTrackRef.current = track;
       setCurrentTime(0);
-      setDuration(track.duration ?? 0);
+      currentTimeRef.current = 0;
+      const trackDur = track.duration ?? 0;
+      setDuration(trackDur);
+      durationRef.current = trackDur;
       setIsLoading(true);
       setLyricsStatus(track.lyrics && track.lyrics.trim() ? "synced" : "idle");
+
+      persistPlayback({
+        forceServer: true,
+        trackOverride: track,
+        timeOverride: 0,
+        durationOverride: trackDur,
+      });
 
       const afterStarted = () => {
         if (playedIdRef.current !== track.id) {
@@ -621,7 +895,51 @@ export function MusicPlayerProvider({ children }: { children: React.ReactNode })
           setIsLoading(false);
         });
     },
-    [ensureAudioGraph, fetchCoverForTrack, fetchLyricsForTrack, muted, playbackRate, sendDlnaControl, toast, volume],
+    [ensureAudioGraph, fetchCoverForTrack, fetchLyricsForTrack, muted, persistPlayback, playbackRate, sendDlnaControl, toast, volume],
+  );
+
+  // 更新待播队列时，同步恢复 localStorage 中更新的曲目断点 & 刷新当前曲目最新元数据
+  const setQueue = React.useCallback(
+    (tracks: MusicTrackRow[]) => {
+      setQueueState(tracks);
+      const pending = pendingRestoreTrackRef.current;
+      if (pending) {
+        const hit = tracks.find((t) => t.id === pending.trackId);
+        pendingRestoreTrackRef.current = null;
+        if (hit) {
+          const dur = hit.duration && hit.duration > 0 ? hit.duration : pending.duration;
+          const t = clampPlaybackTime(pending.currentTime, dur);
+          setCurrentTrack(hit);
+          currentTrackRef.current = hit;
+          setDuration(dur);
+          durationRef.current = dur;
+          setCurrentTime(t);
+          currentTimeRef.current = t;
+          primeRestoredAudio(hit, t);
+          persistPlayback({
+            forceServer: true,
+            trackOverride: hit,
+            timeOverride: t,
+            durationOverride: dur,
+          });
+          return;
+        }
+      }
+      const cur = currentTrackRef.current;
+      if (cur) {
+        const fresh = tracks.find((t) => t.id === cur.id);
+        if (fresh) {
+          setCurrentTrack((prev) => {
+            if (!prev || prev.id !== fresh.id) return prev;
+            const changed = (Object.keys(fresh) as Array<keyof MusicTrackRow>).some(
+              (k) => prev[k] !== fresh[k],
+            );
+            return changed ? { ...prev, ...fresh } : prev;
+          });
+        }
+      }
+    },
+    [persistPlayback, primeRestoredAudio],
   );
 
   const playTrack = React.useCallback(
@@ -646,8 +964,10 @@ export function MusicPlayerProvider({ children }: { children: React.ReactNode })
       if (isPlaying) {
         setIsPlaying(false);
         dlnaUserPausedRef.current = true;
+        persistPlayback({ forceServer: true });
         void sendDlnaControl({ action: "pause", device: dlnaDev });
       } else {
+        setDockDismissed(false);
         setIsPlaying(true);
         dlnaUserPausedRef.current = false;
         dlnaWasPlayingRef.current = true;
@@ -658,23 +978,71 @@ export function MusicPlayerProvider({ children }: { children: React.ReactNode })
 
     const el = audioRef.current;
     if (!el) return;
-    if (!currentTrackRef.current) {
+    const cur = currentTrackRef.current;
+    if (!cur) {
       if (queueRef.current.length > 0) {
         loadAndPlay(queueRef.current[0]);
       }
       return;
     }
     if (el.paused) {
+      setDockDismissed(false);
       ensureAudioGraph();
+      // 若从重启/关闭迷你浮层后恢复播放，确保 audio 绑定了当前曲目并精确跳转到上次进度
+      if (el.getAttribute("data-track-id") !== cur.id) {
+        el.src = musicStreamHref(cur.id);
+        el.setAttribute("data-track-id", cur.id);
+        pendingRestoreTimeRef.current = currentTimeRef.current > 0 ? currentTimeRef.current : null;
+        el.load();
+      } else if (pendingRestoreTimeRef.current !== null && el.readyState >= 1) {
+        const target = clampPlaybackTime(
+          pendingRestoreTimeRef.current,
+          Number.isFinite(el.duration) && el.duration > 0 ? el.duration : durationRef.current,
+        );
+        pendingRestoreTimeRef.current = null;
+        try {
+          el.currentTime = target;
+        } catch {
+          /* ignore */
+        }
+        setCurrentTime(target);
+        currentTimeRef.current = target;
+      }
+      el.playbackRate = playbackRate;
+      el.volume = muted ? 0 : volume;
       void el
         .play()
-        .then(() => setIsPlaying(true))
+        .then(() => {
+          setIsPlaying(true);
+          if (playedIdRef.current !== cur.id) {
+            playedIdRef.current = cur.id;
+            void recordTrackPlay({ id: cur.id, duration: cur.duration });
+          }
+          if (!cur.lyrics || !cur.lyrics.trim()) {
+            void fetchLyricsForTrack(cur);
+          }
+          if (!cur.cover_path) {
+            void fetchCoverForTrack(cur);
+          }
+        })
         .catch(() => setIsPlaying(false));
     } else {
       el.pause();
       setIsPlaying(false);
+      persistPlayback({ forceServer: true });
     }
-  }, [ensureAudioGraph, isPlaying, loadAndPlay, sendDlnaControl]);
+  }, [
+    ensureAudioGraph,
+    fetchCoverForTrack,
+    fetchLyricsForTrack,
+    isPlaying,
+    loadAndPlay,
+    muted,
+    persistPlayback,
+    playbackRate,
+    sendDlnaControl,
+    volume,
+  ]);
 
   const pickNextTrack = React.useCallback((manual: boolean): MusicTrackRow | null => {
     const list = queueRef.current;
@@ -705,9 +1073,14 @@ export function MusicPlayerProvider({ children }: { children: React.ReactNode })
 
   const prevTrack = React.useCallback(() => {
     const el = audioRef.current;
-    if (el && el.currentTime > 3) {
-      el.currentTime = 0;
+    if (el && (el.currentTime > 3 || currentTimeRef.current > 3)) {
+      pendingRestoreTimeRef.current = null;
+      if (el.readyState >= 1) {
+        el.currentTime = 0;
+      }
       setCurrentTime(0);
+      currentTimeRef.current = 0;
+      persistPlayback({ forceServer: true, timeOverride: 0 });
       return;
     }
     const list = queueRef.current;
@@ -725,25 +1098,37 @@ export function MusicPlayerProvider({ children }: { children: React.ReactNode })
     const idx = list.findIndex((t) => t.id === cur.id);
     const prevIdx = idx <= 0 ? list.length - 1 : idx - 1;
     loadAndPlay(list[prevIdx]);
-  }, [loadAndPlay]);
+  }, [loadAndPlay, persistPlayback]);
 
   const seek = React.useCallback((seconds: number) => {
     const dlnaDev = activeDlnaRef.current;
     if (dlnaDev) {
-      const clamped = Math.max(0, Math.min(seconds, duration || seconds));
+      const clamped = Math.max(0, Math.min(seconds, durationRef.current || seconds));
       setCurrentTime(clamped);
+      currentTimeRef.current = clamped;
       dlnaMaxSeenTimeRef.current = clamped;
       dlnaEndStallCountRef.current = 0;
+      persistPlayback({ forceServer: true, timeOverride: clamped });
       void sendDlnaControl({ action: "seek", device: dlnaDev, seconds: clamped });
       return;
     }
     const el = audioRef.current;
-    if (!el) return;
-    const max = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : duration;
-    const clamped = Math.max(0, Math.min(seconds, max || 0));
-    el.currentTime = clamped;
+    const max = el && Number.isFinite(el.duration) && el.duration > 0 ? el.duration : durationRef.current;
+    const clamped = Math.max(0, Math.min(seconds, max || seconds));
+    if (el && el.readyState >= 1 && el.getAttribute("data-track-id") === currentTrackRef.current?.id) {
+      pendingRestoreTimeRef.current = null;
+      try {
+        el.currentTime = clamped;
+      } catch {
+        pendingRestoreTimeRef.current = clamped;
+      }
+    } else {
+      pendingRestoreTimeRef.current = clamped;
+    }
     setCurrentTime(clamped);
-  }, [duration, sendDlnaControl]);
+    currentTimeRef.current = clamped;
+    persistPlayback({ forceServer: true, timeOverride: clamped });
+  }, [persistPlayback, sendDlnaControl]);
 
   const setVolume = React.useCallback((v: number) => {
     const clamped = Math.max(0, Math.min(1, v));
@@ -794,6 +1179,8 @@ export function MusicPlayerProvider({ children }: { children: React.ReactNode })
 
         const track = currentTrackRef.current ?? queueRef.current[0] ?? null;
         if (track) {
+          const resumeSec = currentTrackRef.current?.id === track.id ? currentTimeRef.current : 0;
+          setDockDismissed(false);
           setCurrentTrack(track);
           setDuration(track.duration ?? 0);
           setIsLoading(true);
@@ -812,6 +1199,10 @@ export function MusicPlayerProvider({ children }: { children: React.ReactNode })
           setIsPlaying(true);
           dlnaWasPlayingRef.current = true;
           void sendDlnaControl({ action: "volume", device, volume: muted ? 0 : volume });
+          if (resumeSec > 2) {
+            dlnaMaxSeenTimeRef.current = resumeSec;
+            void sendDlnaControl({ action: "seek", device, seconds: resumeSec });
+          }
         }
         toast({
           title: `已切换到「${device.name}」播放`,
@@ -828,6 +1219,7 @@ export function MusicPlayerProvider({ children }: { children: React.ReactNode })
 
   // 断开 DLNA 音箱，切回本机播放
   const disconnectDlnaDevice = React.useCallback(async () => {
+    persistPlayback({ forceServer: true });
     const dev = activeDlnaRef.current;
     setActiveDlnaDevice(null);
     activeDlnaRef.current = null;
@@ -837,7 +1229,7 @@ export function MusicPlayerProvider({ children }: { children: React.ReactNode })
       void sendDlnaControl({ action: "stop", device: dev });
       toast({ title: `已断开「${dev.name}」，切回本机播放`, variant: "default", duration: 2200 });
     }
-  }, [sendDlnaControl, toast]);
+  }, [persistPlayback, sendDlnaControl, toast]);
 
   // 切换浏览器音频输出设备（本机蓝牙小爱音箱 / 耳机 / 扬声器）
   const selectAudioOutput = React.useCallback(
@@ -917,6 +1309,7 @@ export function MusicPlayerProvider({ children }: { children: React.ReactNode })
           } else {
             dlnaAdvancingRef.current = false;
             setIsPlaying(false);
+            persistPlayback({ forceServer: true, timeOverride: 0 });
           }
           return;
         }
@@ -927,11 +1320,17 @@ export function MusicPlayerProvider({ children }: { children: React.ReactNode })
           dlnaWasPlayingRef.current = true;
           if (st.currentTime > 0 || Date.now() - dlnaCastAtRef.current > 2500) {
             setCurrentTime(st.currentTime);
+            currentTimeRef.current = st.currentTime;
+            persistPlayback({ timeOverride: st.currentTime });
           }
         } else if (st.state === "PAUSED_PLAYBACK") {
           setIsPlaying(false);
           setIsLoading(false);
-          if (st.currentTime > 0) setCurrentTime(st.currentTime);
+          if (st.currentTime > 0) {
+            setCurrentTime(st.currentTime);
+            currentTimeRef.current = st.currentTime;
+            persistPlayback({ forceServer: true, timeOverride: st.currentTime });
+          }
         } else if (st.state === "TRANSITIONING") {
           setIsLoading(true);
         }
@@ -950,7 +1349,7 @@ export function MusicPlayerProvider({ children }: { children: React.ReactNode })
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [activeDlnaDevice, loadAndPlay, pickNextTrack, sendDlnaControl]);
+  }, [activeDlnaDevice, loadAndPlay, persistPlayback, pickNextTrack, sendDlnaControl]);
 
   const toggleShuffle = React.useCallback(() => {
     setShuffle((prev) => {
@@ -999,14 +1398,21 @@ export function MusicPlayerProvider({ children }: { children: React.ReactNode })
         el.removeAttribute("data-track-id");
         el.load();
       }
+      pendingRestoreTimeRef.current = null;
       setCurrentTrack(null);
+      currentTrackRef.current = null;
       setIsPlaying(false);
       setCurrentTime(0);
+      currentTimeRef.current = 0;
       setDuration(0);
+      durationRef.current = 0;
+      clearPersistedPlayback();
     }
-  }, []);
+  }, [clearPersistedPlayback]);
 
+  // 关闭迷你浮层：暂停播放并收起浮层，但保留上次播放歌曲与进度，回到 /music 仍可无缝续播
   const dismissPlayer = React.useCallback(() => {
+    persistPlayback({ forceServer: true });
     const dlnaDev = activeDlnaRef.current;
     if (dlnaDev) {
       void sendDlnaControl({ action: "stop", device: dlnaDev });
@@ -1015,19 +1421,13 @@ export function MusicPlayerProvider({ children }: { children: React.ReactNode })
       dlnaWasPlayingRef.current = false;
     }
     const el = audioRef.current;
-    if (el) {
+    if (el && !el.paused) {
       el.pause();
-      el.removeAttribute("src");
-      el.removeAttribute("data-track-id");
-      el.load();
     }
-    playedIdRef.current = null;
-    setCurrentTrack(null);
     setIsPlaying(false);
     setIsLoading(false);
-    setCurrentTime(0);
-    setDuration(0);
-  }, [sendDlnaControl]);
+    setDockDismissed(true);
+  }, [persistPlayback, sendDlnaControl]);
 
   const sampleFrequency = React.useCallback((target: Uint8Array<ArrayBuffer>): boolean => {
     const analyser = graphRef.current?.analyser;
@@ -1076,12 +1476,35 @@ export function MusicPlayerProvider({ children }: { children: React.ReactNode })
     }
   }, [nextTrack, prevTrack, seek, togglePlay]);
 
+  // 应用待恢复的断点进度（在 loadedmetadata / canplay 就绪时执行）
+  const applyPendingRestoreTime = React.useCallback((el: HTMLAudioElement) => {
+    if (pendingRestoreTimeRef.current === null) return;
+    const d = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : durationRef.current;
+    const target = clampPlaybackTime(pendingRestoreTimeRef.current, d);
+    pendingRestoreTimeRef.current = null;
+    if (target > 0) {
+      try {
+        el.currentTime = target;
+      } catch {
+        /* ignore */
+      }
+      setCurrentTime(target);
+      currentTimeRef.current = target;
+    }
+  }, []);
+
   // 音频事件监听
   const handleTimeUpdate = React.useCallback(() => {
     const el = audioRef.current;
     if (!el) return;
+    // 预加载尚未定位到恢复进度前，忽略 <audio> 自动触发的 0 秒重置，防止抹掉上次进度
+    if (pendingRestoreTimeRef.current !== null && el.paused && el.currentTime < 0.5) {
+      return;
+    }
     setCurrentTime(el.currentTime);
-  }, []);
+    currentTimeRef.current = el.currentTime;
+    persistPlayback({ timeOverride: el.currentTime });
+  }, [persistPlayback]);
 
   const handleLoadedMetadata = React.useCallback(() => {
     const el = audioRef.current;
@@ -1089,14 +1512,29 @@ export function MusicPlayerProvider({ children }: { children: React.ReactNode })
     const d = el.duration;
     if (Number.isFinite(d) && d > 0) {
       setDuration(d);
+      durationRef.current = d;
       const cur = currentTrackRef.current;
       if (cur && (!cur.duration || Math.abs(cur.duration - d) > 1.5)) {
         syncTrack({ id: cur.id, duration: Math.round(d * 10) / 10 });
         void saveTrackVisuals({ id: cur.id, duration: d });
       }
     }
+    applyPendingRestoreTime(el);
     setIsLoading(false);
-  }, [syncTrack]);
+  }, [applyPendingRestoreTime, syncTrack]);
+
+  const handleCanPlay = React.useCallback(() => {
+    const el = audioRef.current;
+    if (el) applyPendingRestoreTime(el);
+    setIsLoading(false);
+  }, [applyPendingRestoreTime]);
+
+  const handlePauseEvent = React.useCallback(() => {
+    setIsPlaying(false);
+    if (pendingRestoreTimeRef.current === null && currentTrackRef.current) {
+      persistPlayback({ forceServer: true });
+    }
+  }, [persistPlayback]);
 
   const handleEnded = React.useCallback(() => {
     const next = pickNextTrack(false);
@@ -1105,6 +1543,9 @@ export function MusicPlayerProvider({ children }: { children: React.ReactNode })
         const el = audioRef.current;
         if (el) {
           el.currentTime = 0;
+          currentTimeRef.current = 0;
+          setCurrentTime(0);
+          persistPlayback({ forceServer: true, timeOverride: 0 });
           void el.play().then(() => setIsPlaying(true));
         }
       } else {
@@ -1112,13 +1553,15 @@ export function MusicPlayerProvider({ children }: { children: React.ReactNode })
       }
     } else {
       setIsPlaying(false);
+      persistPlayback({ forceServer: true, timeOverride: 0 });
     }
-  }, [loadAndPlay, pickNextTrack]);
+  }, [loadAndPlay, persistPlayback, pickNextTrack]);
 
   const value = React.useMemo<MusicPlayerContextValue>(
     () => ({
       queue,
       currentTrack,
+      dockDismissed,
       isPlaying,
       isLoading,
       currentTime,
@@ -1145,7 +1588,7 @@ export function MusicPlayerProvider({ children }: { children: React.ReactNode })
       selectAudioOutput,
       openAirPlayPicker,
       playTrack,
-      setQueue: setQueueState,
+      setQueue,
       togglePlay,
       nextTrack,
       prevTrack,
@@ -1168,6 +1611,7 @@ export function MusicPlayerProvider({ children }: { children: React.ReactNode })
     [
       queue,
       currentTrack,
+      dockDismissed,
       isPlaying,
       isLoading,
       currentTime,
@@ -1194,6 +1638,7 @@ export function MusicPlayerProvider({ children }: { children: React.ReactNode })
       selectAudioOutput,
       openAirPlayPicker,
       playTrack,
+      setQueue,
       togglePlay,
       nextTrack,
       prevTrack,
@@ -1224,13 +1669,13 @@ export function MusicPlayerProvider({ children }: { children: React.ReactNode })
         preload="metadata"
         onTimeUpdate={handleTimeUpdate}
         onLoadedMetadata={handleLoadedMetadata}
-        onCanPlay={() => setIsLoading(false)}
+        onCanPlay={handleCanPlay}
         onWaiting={() => setIsLoading(true)}
         onPlaying={() => {
           setIsPlaying(true);
           setIsLoading(false);
         }}
-        onPause={() => setIsPlaying(false)}
+        onPause={handlePauseEvent}
         onEnded={handleEnded}
         onError={() => {
           setIsPlaying(false);
