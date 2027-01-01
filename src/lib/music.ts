@@ -10,6 +10,7 @@ import { sniffGalleryExt } from "./gallery-core";
 import {
   getAudioExtInfo,
   parseAudioFilename,
+  stripEnhancedLrcTags,
   type MusicFolderRow,
   type MusicTrackRow,
 } from "./music-core";
@@ -155,7 +156,7 @@ function readCompanionLrc(audioAbsPath: string): string | null {
     if (!fs.existsSync(lrcPath)) return null;
     const stat = fs.statSync(lrcPath);
     if (!stat.isFile() || stat.size === 0 || stat.size > 512 * 1024) return null;
-    return fs.readFileSync(lrcPath, "utf8").trim() || null;
+    return stripEnhancedLrcTags(fs.readFileSync(lrcPath, "utf8")).trim() || null;
   } catch {
     return null;
   }

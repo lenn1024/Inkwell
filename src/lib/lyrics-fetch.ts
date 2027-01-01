@@ -8,7 +8,7 @@
  * 所有网络请求带独立超时且静默兜底，断网/限流绝不影响本地播放。
  */
 
-import { parseLrcLyrics } from "./music-core";
+import { parseLrcLyrics, stripEnhancedLrcTags } from "./music-core";
 
 const FETCH_TIMEOUT_MS = 6_500;
 const UA =
@@ -185,7 +185,9 @@ function pickBest(list: FetchedLyricsResult[]): FetchedLyricsResult | null {
     if (a.synced !== b.synced) return a.synced ? -1 : 1;
     return b.score - a.score;
   });
-  return sorted[0] ?? null;
+  const best = sorted[0];
+  if (!best) return null;
+  return { ...best, lyrics: stripEnhancedLrcTags(best.lyrics).trim() };
 }
 
 // ============================================================

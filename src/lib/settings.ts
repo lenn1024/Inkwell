@@ -16,6 +16,7 @@ export interface DataStats {
     projects: number;
     gallery: number;
     music: number;
+    videos: number;
     poetry: number;
   };
   bytes: { db: number; content: number; uploads: number; total: number };
@@ -116,6 +117,13 @@ export function getDataStats(): DataStats {
     /* 兼容尚未重启的开发库 */
   }
 
+  let videoCount = 0;
+  try {
+    videoCount = (db.prepare("SELECT COUNT(*) AS n FROM videos").get() as { n: number }).n;
+  } catch {
+    /* 兼容尚未重启的开发库 */
+  }
+
   return {
     dataDir: DATA_DIR,
     counts: {
@@ -127,6 +135,7 @@ export function getDataStats(): DataStats {
       projects: (db.prepare("SELECT COUNT(*) AS n FROM projects").get() as { n: number }).n,
       gallery: (db.prepare("SELECT COUNT(*) AS n FROM gallery_images").get() as { n: number }).n,
       music: (db.prepare("SELECT COUNT(*) AS n FROM music_tracks").get() as { n: number }).n,
+      videos: videoCount,
       poetry: poetryCount,
     },
     bytes: {

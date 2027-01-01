@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Bookmark, Disc3, Feather, FolderGit2, Images, Keyboard, ListTodo, NotebookPen, PanelLeft, Quote } from "lucide-react";
+import { Bookmark, Disc3, Feather, Film, FolderGit2, Images, Keyboard, ListTodo, NotebookPen, PanelLeft, Quote } from "lucide-react";
 import { Sidebar } from "./Sidebar";
 import { Topbar } from "./Topbar";
 import { ShortcutsDialog } from "./ShortcutsDialog";
@@ -124,6 +124,12 @@ export function AppShell({
       label: "导入本地音乐文件夹",
       icon: <Disc3 size={16} strokeWidth={1.6} />,
       run: () => router.push("/music?import=1"),
+    },
+    {
+      id: "import-videos",
+      label: "关联本地视频文件夹",
+      icon: <Film size={16} strokeWidth={1.6} />,
+      run: () => router.push("/videos?import=1"),
     },
     {
       id: "toggle-sidebar",

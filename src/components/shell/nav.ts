@@ -2,6 +2,7 @@ import {
   Bookmark,
   Disc3,
   Feather,
+  Film,
   FolderGit2,
   Images,
   ListTodo,
@@ -44,6 +45,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { id: "bookmarks", href: "/bookmarks", label: "收藏", icon: Bookmark, crumb: "收藏" },
       { id: "projects", href: "/projects", label: "开源项目", icon: FolderGit2, crumb: "开源项目" },
       { id: "music", href: "/music", label: "音乐", icon: Disc3, crumb: "音乐" },
+      { id: "videos", href: "/videos", label: "视频", icon: Film, crumb: "视频" },
     ],
   },
 ];

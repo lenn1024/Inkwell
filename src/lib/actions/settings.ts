@@ -16,6 +16,7 @@ import type { ActionResult } from "./pages";
 const MERGE_TABLES = [
   "pages",
   "page_links",
+  "page_attachments",
   "tasks",
   "bookmarks",
   "quotes",
@@ -23,6 +24,8 @@ const MERGE_TABLES = [
   "gallery_images",
   "music_folders",
   "music_tracks",
+  "video_folders",
+  "videos",
   "poetry_works",
   "app_settings",
 ] as const;

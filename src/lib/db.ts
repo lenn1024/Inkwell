@@ -306,6 +306,65 @@ function migrate(db: Database.Database): void {
     `);
     db.prepare("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('version', '12')").run();
   }
+  if (current < 13) {
+    // v13：本地视频管理模块（video_folders 视频目录 + videos 视频元数据与观看进度）。
+    db.exec(/* sql */ `
+      CREATE TABLE IF NOT EXISTS video_folders (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        dir_path TEXT NOT NULL UNIQUE,
+        source_type TEXT NOT NULL DEFAULT 'local',
+        video_count INTEGER NOT NULL DEFAULT 0,
+        last_scanned_at TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS videos (
+        id TEXT PRIMARY KEY,
+        folder_id TEXT,
+        title TEXT NOT NULL,
+        file_path TEXT NOT NULL UNIQUE,
+        source_type TEXT NOT NULL DEFAULT 'local',
+        format TEXT NOT NULL DEFAULT '',
+        mime_type TEXT NOT NULL,
+        duration REAL,
+        width INTEGER,
+        height INTEGER,
+        size_bytes INTEGER NOT NULL DEFAULT 0,
+        poster_path TEXT,
+        subtitle_path TEXT,
+        tags TEXT NOT NULL DEFAULT '',
+        notes TEXT NOT NULL DEFAULT '',
+        favorite INTEGER NOT NULL DEFAULT 0,
+        play_count INTEGER NOT NULL DEFAULT 0,
+        last_position REAL NOT NULL DEFAULT 0,
+        last_watched_at TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_videos_folder ON videos(folder_id);
+      CREATE INDEX IF NOT EXISTS idx_videos_favorite ON videos(favorite);
+      CREATE INDEX IF NOT EXISTS idx_videos_watched ON videos(last_watched_at);
+    `);
+    db.prepare("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('version', '13')").run();
+  }
+  if (current < 14) {
+    // v14：笔记附件表（page_attachments：关联到 pages.id，落盘在 data/uploads/attachments/）。
+    db.exec(/* sql */ `
+      CREATE TABLE IF NOT EXISTS page_attachments (
+        id TEXT PRIMARY KEY,
+        page_id TEXT NOT NULL,
+        filename TEXT NOT NULL,
+        stored_path TEXT NOT NULL UNIQUE,
+        mime_type TEXT NOT NULL,
+        size_bytes INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_page_attachments_page ON page_attachments(page_id);
+    `);
+    db.prepare("INSERT OR REPLACE INTO schema_meta(key, value) VALUES ('version', '14')").run();
+  }
 }
 
 /** FTS 同步：delete + insert（普通 FTS5 表，自带内容副本） */

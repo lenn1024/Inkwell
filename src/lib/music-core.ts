@@ -150,15 +150,29 @@ export function parseAudioFilename(filename: string): {
 }
 
 /**
- * 解析 LRC 同步歌词：支持 `[mm:ss.xx]`、`[mm:ss.xxx]`、`[mm:ss]` 及单行多时间戳 `[00:12.00][01:02.00]副歌`。
+ * 清理增强型 LRC（ELRC 逐字时间戳 `<00:00.366>` / `<00:01:02.345>`）及 KRC/QRC 逐字标记 `<120,350,0>`，
+ * 避免逐字标签直接显示在歌词行中形成“乱码”感。
+ */
+export function stripEnhancedLrcTags(raw: string): string {
+  return raw
+    .replace(/^\uFEFF/, "")
+    .replace(/\r\n/g, "\n")
+    .replace(/\r/g, "\n")
+    .replace(/<\d{1,3}:\d{2}(?::\d{2})?(?:[.:]\d{1,3})?>/g, "")
+    .replace(/<\d+,\d+(?:,\d+)?>/g, "");
+}
+
+/**
+ * 解析 LRC 同步歌词：支持 `[mm:ss.xx]`、`[mm:ss.xxx]`、`[mm:ss]`、增强型逐字 LRC `<mm:ss.xxx>` 及单行多时间戳 `[00:12.00][01:02.00]副歌`。
  * 若没有时间戳（纯文本歌词），返回空数组由调用方回退为纯文本渲染。
  */
 export function parseLrcLyrics(raw: string | null | undefined): LyricLine[] {
   if (!raw) return [];
   const lines: LyricLine[] = [];
   const timeTagRe = /\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?\]/g;
+  const cleaned = stripEnhancedLrcTags(raw);
 
-  for (const rawLine of raw.split(/\r?\n/)) {
+  for (const rawLine of cleaned.split("\n")) {
     const line = rawLine.trim();
     if (!line) continue;
     const times: number[] = [];

@@ -25,6 +25,7 @@ const COUNT_ITEMS: Array<{ key: keyof DataStats["counts"]; label: string }> = [
   { key: "projects", label: "开源项目" },
   { key: "gallery", label: "画廊图片" },
   { key: "music", label: "本地音乐" },
+  { key: "videos", label: "本地视频" },
 ];
 
 export function SettingsBoard({ stats }: { stats: DataStats }) {

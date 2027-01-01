@@ -22,9 +22,16 @@ import { useGlobalHotkeys } from "@/lib/hotkeys";
 import { useToast } from "@/components/ui/Toast";
 import { contentHref } from "@/lib/routes";
 import { fmtWhen } from "@/lib/format";
+import {
+  attachmentDownloadHref,
+  attachmentInlineHref,
+  getAttachmentPreviewMode,
+  type NoteAttachment,
+} from "@/lib/attachments-core";
 import type { PageRef, PageData } from "./types";
 import { WikilinkSuggest } from "./WikilinkSuggest";
 import { EditorToolbar } from "./EditorToolbar";
+import { NoteAttachmentsPanel } from "./NoteAttachmentsPanel";
 
 const AUTOSAVE_DELAY = 800;
 
@@ -39,9 +46,17 @@ export interface PageEditorProps {
   docTitle?: string;
   metaEditable?: boolean;
   pinned?: boolean;
+  initialAttachments?: NoteAttachment[];
 }
 
-export function PageEditor({ page, pages, docTitle, metaEditable = false, pinned = false }: PageEditorProps) {
+export function PageEditor({
+  page,
+  pages,
+  docTitle,
+  metaEditable = false,
+  pinned = false,
+  initialAttachments = [],
+}: PageEditorProps) {
   const router = useRouter();
   const { toast } = useToast();
   const initialRef = React.useRef(page.body);
@@ -56,6 +71,15 @@ export function PageEditor({ page, pages, docTitle, metaEditable = false, pinned
   const [tags, setTags] = React.useState<string[]>(page.tags);
   React.useEffect(() => setTags(page.tags), [page.tags]);
   const [addingTag, setAddingTag] = React.useState(false);
+
+  const [attachments, setAttachments] = React.useState<NoteAttachment[]>(initialAttachments);
+  React.useEffect(() => setAttachments(initialAttachments), [initialAttachments]);
+  const [attaching, setAttaching] = React.useState(false);
+  const [attachProgress, setAttachProgress] = React.useState<{
+    done: number;
+    total: number;
+    name: string;
+  } | null>(null);
 
   const [confirmingDelete, setConfirmingDelete] = React.useState(false);
   React.useEffect(() => {
@@ -86,7 +110,14 @@ export function PageEditor({ page, pages, docTitle, metaEditable = false, pinned
     editorProps: {
       attributes: { class: "tiptap-prose focus:outline-none" },
       handleClick: (view, pos, event) => {
-        const target = (event.target as HTMLElement | null)?.closest?.("[data-wikilink]");
+        const el = event.target as HTMLElement | null;
+        const anchor = el?.closest?.("a[href]") as HTMLAnchorElement | null;
+        const href = anchor?.getAttribute("href") ?? "";
+        if (href.startsWith("/api/notes/attachments/")) {
+          window.open(href, "_blank", "noopener,noreferrer");
+          return true;
+        }
+        const target = el?.closest?.("[data-wikilink]");
         if (!target) return false;
         const wikilink = target.getAttribute("data-wikilink") ?? "";
         if (!wikilink) return false;
@@ -318,6 +349,93 @@ export function PageEditor({ page, pages, docTitle, metaEditable = false, pinned
     setSuggest(null);
   }
 
+  async function uploadAttachments(files: File[]) {
+    if (files.length === 0 || attaching) return;
+    setAttaching(true);
+    let okCount = 0;
+    let lastError = "";
+    const added: NoteAttachment[] = [];
+
+    try {
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        setAttachProgress({ done: i, total: files.length, name: file.name });
+        try {
+          const fd = new FormData();
+          fd.set("pageId", page.id);
+          fd.set("file", file);
+          const res = await fetch("/api/notes/attachments", { method: "POST", body: fd });
+          const json = (await res.json().catch(() => null)) as
+            | { ok: true; data: { attachment: NoteAttachment } }
+            | { ok: false; error?: string }
+            | null;
+          if (res.ok && json && json.ok) {
+            added.push(json.data.attachment);
+            okCount++;
+          } else {
+            lastError = json && !json.ok ? (json.error ?? "上传失败") : `上传失败（${res.status}）`;
+          }
+        } catch {
+          lastError = "网络异常";
+        }
+      }
+    } finally {
+      setAttaching(false);
+      setAttachProgress(null);
+    }
+
+    if (added.length > 0) {
+      setAttachments((prev) => [...added.reverse(), ...prev]);
+      router.refresh();
+    }
+
+    if (okCount > 0) {
+      toast({
+        title: okCount === 1 ? `已添加附件「${added[0].filename}」` : `已添加 ${okCount} 个附件`,
+        description:
+          okCount < files.length ? `另有 ${files.length - okCount} 个文件未上传（${lastError}）` : undefined,
+        variant: "success",
+      });
+    } else {
+      toast({ title: "附件上传失败", description: lastError || "请检查文件大小（上限 100MB）", variant: "error" });
+    }
+  }
+
+  function insertAttachmentLink(att: NoteAttachment) {
+    if (!editor) return;
+    const previewable = getAttachmentPreviewMode(att.filename, att.mime_type) !== null;
+    const href = previewable ? attachmentInlineHref(att.id) : attachmentDownloadHref(att.id);
+    editor
+      .chain()
+      .focus()
+      .insertContent([
+        {
+          type: "text",
+          text: `📎 ${att.filename}`,
+          marks: [{ type: "link", attrs: { href, target: "_blank" } }],
+        },
+        { type: "text", text: " " },
+      ])
+      .run();
+    toast({ title: "已插入附件链接到正文", variant: "success", duration: 1600 });
+  }
+
+  function handlePaperDragOver(e: React.DragEvent<HTMLElement>) {
+    if (!e.dataTransfer?.types?.includes("Files")) return;
+    e.preventDefault();
+  }
+
+  function handlePaperDrop(e: React.DragEvent<HTMLElement>) {
+    if (e.defaultPrevented) return;
+    const dropped = e.dataTransfer?.files ? Array.from(e.dataTransfer.files) : [];
+    if (dropped.length === 0) return;
+    // 纯图片拖入编辑器由 ImageUpload 扩展直接插图；非图片文件作为笔记附件上传
+    const nonImages = dropped.filter((f) => !f.type.startsWith("image/"));
+    if (nonImages.length === 0) return;
+    e.preventDefault();
+    void uploadAttachments(nonImages);
+  }
+
   const displayTitle = metaEditable ? title : docTitle ?? page.title;
 
   return (
@@ -370,7 +488,11 @@ export function PageEditor({ page, pages, docTitle, metaEditable = false, pinned
       )}
 
       {/* 宣纸写作区 */}
-      <article className="paper-sheet relative rounded-paper border border-paper-hairline-strong/80 bg-paper-bg px-6 py-10 shadow-paper sm:px-12 sm:py-12">
+      <article
+        onDragOver={metaEditable ? handlePaperDragOver : undefined}
+        onDrop={metaEditable ? handlePaperDrop : undefined}
+        className="paper-sheet relative rounded-paper border border-paper-hairline-strong/80 bg-paper-bg px-6 py-10 shadow-paper sm:px-12 sm:py-12"
+      >
         {metaEditable ? (
           <input
             type="text"
@@ -426,7 +548,11 @@ export function PageEditor({ page, pages, docTitle, metaEditable = false, pinned
           </div>
         )}
 
-        <EditorToolbar editor={editor} />
+        <EditorToolbar
+          editor={editor}
+          onAttachFiles={metaEditable ? (files) => void uploadAttachments(files) : undefined}
+          attaching={attaching}
+        />
         <EditorContent editor={editor} />
         {editor && suggest && (
           <WikilinkSuggest
@@ -436,6 +562,23 @@ export function PageEditor({ page, pages, docTitle, metaEditable = false, pinned
             pages={pages}
             onPick={insertLink}
             onClose={() => setSuggest(null)}
+          />
+        )}
+
+        {(metaEditable || attachments.length > 0) && (
+          <NoteAttachmentsPanel
+            attachments={attachments}
+            uploading={attaching}
+            uploadProgress={attachProgress}
+            onPickFiles={(files) => void uploadAttachments(files)}
+            onInsertLink={insertAttachmentLink}
+            onRenamed={(id, filename) => {
+              setAttachments((prev) => prev.map((a) => (a.id === id ? { ...a, filename } : a)));
+            }}
+            onDeleted={(id) => {
+              setAttachments((prev) => prev.filter((a) => a.id !== id));
+              router.refresh();
+            }}
           />
         )}
       </article>

@@ -12,6 +12,7 @@
 
 import fs from "node:fs";
 import { sniffGalleryExt } from "./gallery-core";
+import { stripEnhancedLrcTags } from "./music-core";
 
 export interface ParsedAudioMeta {
   title?: string;
@@ -145,7 +146,7 @@ function handleId3Frame(out: ParsedAudioMeta, id: string, data: Uint8Array): voi
       pos += 1;
     }
     if (pos < data.length) {
-      const lyr = decodeEncodedBytes(encoding, data.subarray(pos)).trim();
+      const lyr = stripEnhancedLrcTags(decodeEncodedBytes(encoding, data.subarray(pos))).trim();
       if (lyr) out.lyrics = lyr;
     }
   } else if (id === "APIC" && !out.cover && data.length > 10) {
@@ -289,7 +290,7 @@ function parseVorbisComments(block: Uint8Array, out: ParsedAudioMeta): void {
       const n = parseInt(val.split("/")[0] ?? "", 10);
       if (Number.isFinite(n) && n > 0 && n < 1000) out.trackNo = n;
     } else if ((key === "LYRICS" || key === "UNSYNCEDLYRICS") && !out.lyrics) {
-      out.lyrics = val;
+      out.lyrics = stripEnhancedLrcTags(val).trim();
     }
   }
 }
@@ -374,7 +375,7 @@ function walkMp4Atoms(b: Uint8Array, start: number, end: number, out: ParsedAudi
         } else if (isCopy && suffix === "alb" && !out.album) {
           out.album = new TextDecoder("utf-8").decode(dataPayload).trim();
         } else if (isCopy && suffix === "lyr" && !out.lyrics) {
-          out.lyrics = new TextDecoder("utf-8").decode(dataPayload).trim();
+          out.lyrics = stripEnhancedLrcTags(new TextDecoder("utf-8").decode(dataPayload)).trim();
         } else if (type === "trkn" && dataPayload.length >= 4 && !out.trackNo) {
           const n = (dataPayload[2] << 8) | dataPayload[3];
           if (n > 0 && n < 1000) out.trackNo = n;

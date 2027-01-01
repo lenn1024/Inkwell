@@ -8,6 +8,7 @@ import {
   parseAudioFilename,
   parseLrcLyrics,
   resolveTrackPalette,
+  stripEnhancedLrcTags,
 } from "../src/lib/music-core";
 import { parseAudioBufferMetadata } from "../src/lib/music-tags";
 
@@ -68,6 +69,16 @@ describe("music-core", () => {
     expect(findActiveLyricIndex(parsed, 11)).toBe(0);
     expect(findActiveLyricIndex(parsed, 15.2)).toBe(1);
     expect(findActiveLyricIndex(parsed, 70)).toBe(3);
+  });
+
+  it("strips enhanced LRC word-level timestamps cleanly", () => {
+    const elrc =
+      "[00:00.00]<00:00.000>青<00:00.366>花<00:00.732>瓷<00:01.098>\n[00:21.98]<00:21.980>素<00:22.200>胚<00:22.500>勾<00:22.800>勒出青花";
+    expect(stripEnhancedLrcTags(elrc)).toBe("[00:00.00]青花瓷\n[00:21.98]素胚勾勒出青花");
+    expect(parseLrcLyrics(elrc)).toEqual([
+      { time: 0, text: "青花瓷" },
+      { time: 21.98, text: "素胚勾勒出青花" },
+    ]);
   });
 
   it("formats durations cleanly", () => {

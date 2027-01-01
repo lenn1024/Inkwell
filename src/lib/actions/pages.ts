@@ -5,6 +5,7 @@ import { z } from "zod";
 import { getDb } from "@/lib/db";
 import { findPageByTitle, indexPage, unindexPage, resolveAllLinks } from "@/lib/indexer";
 import { readPageFile, writePageFile, deletePageFile, nowIso } from "@/lib/content";
+import { deleteAttachmentsForPage } from "@/lib/attachments";
 
 export interface ActionResult<T = void> {
   ok: boolean;
@@ -74,6 +75,7 @@ export async function deletePage(input: { id: string }): Promise<ActionResult<vo
   const page = db.prepare("SELECT path FROM pages WHERE id = ?").get(parsed.id) as { path: string } | undefined;
   if (!page) return { ok: false, error: "页面不存在" };
   deletePageFile(page.path);
+  deleteAttachmentsForPage(parsed.id);
   unindexPage(parsed.id);
   refresh();
   return { ok: true };

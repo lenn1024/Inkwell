@@ -24,9 +24,10 @@ const EDITOR_SHORTCUTS: ShortcutRow[] = [
   { keys: ["Esc"], description: "关闭弹层 / 取消补全" },
 ];
 
-const MUSIC_SHORTCUTS: ShortcutRow[] = [
-  { keys: ["Space"], description: "音乐页播放 / 暂停" },
-  { keys: ["F"], description: "进入 / 退出音乐全屏沉浸舞台" },
+const MEDIA_SHORTCUTS: ShortcutRow[] = [
+  { keys: ["Space"], description: "音乐 / 视频播放与暂停" },
+  { keys: ["F"], description: "进入 / 退出音乐沉浸舞台或视频全屏" },
+  { keys: ["←", "→"], description: "视频快退 / 快进 5 秒（↑↓ 调音量，M 静音，P 画中画）" },
 ];
 
 export function ShortcutsDialog({
@@ -92,9 +93,9 @@ export function ShortcutsDialog({
               ))}
             </ul>
 
-            <p className="mt-4 text-[11px] font-medium tracking-wide text-ink-tertiary">音乐</p>
+            <p className="mt-4 text-[11px] font-medium tracking-wide text-ink-tertiary">音视频</p>
             <ul className="mt-1.5 flex flex-col gap-0.5">
-              {MUSIC_SHORTCUTS.map((row) => (
+              {MEDIA_SHORTCUTS.map((row) => (
                 <li key={row.description} className="flex h-8 items-center justify-between gap-4">
                   <span className="text-[13px] text-ink-subtle">{row.description}</span>
                   <span className="flex shrink-0 items-center gap-1">

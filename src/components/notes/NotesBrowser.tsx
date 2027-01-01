@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { LayoutGrid, List, NotebookPen, Pin, PinOff, Plus, Search, Trash2, X } from "lucide-react";
+import { LayoutGrid, List, NotebookPen, Paperclip, Pin, PinOff, Plus, Search, Trash2, X } from "lucide-react";
 import { createNote, setNotePinned } from "@/lib/actions/notes";
 import { deletePage } from "@/lib/actions/pages";
 import { useToast } from "@/components/ui/Toast";
@@ -417,6 +417,18 @@ function NoteCard({ note, layout, activeTag, busy, confirming, onTogglePin, onDe
           <>
             <span aria-hidden>·</span>
             <span className="font-mono tabular-nums">{note.word_count} 字</span>
+          </>
+        )}
+        {note.attachment_count > 0 && (
+          <>
+            <span aria-hidden>·</span>
+            <span
+              title={`${note.attachment_count} 个附件`}
+              className="inline-flex items-center gap-0.5 font-mono tabular-nums text-ink-subtle"
+            >
+              <Paperclip size={11} strokeWidth={1.85} aria-hidden />
+              {note.attachment_count}
+            </span>
           </>
         )}
         {tags.length > 0 && (

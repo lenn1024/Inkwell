@@ -71,6 +71,7 @@ const TYPE_LABEL: Record<SearchHit["type"], string> = {
   note: "笔记",
   poetry: "诗词歌赋",
   music: "音乐",
+  video: "视频",
   gallery: "画廊",
   project: "开源项目",
   task: "任务",
@@ -79,7 +80,7 @@ const TYPE_LABEL: Record<SearchHit["type"], string> = {
 };
 
 function groupHits(hits: SearchHit[]): { type: SearchHit["type"]; hits: SearchHit[] }[] {
-  const order: SearchHit["type"][] = ["note", "poetry", "music", "gallery", "project", "task", "bookmark", "quote"];
+  const order: SearchHit["type"][] = ["note", "poetry", "music", "video", "gallery", "project", "task", "bookmark", "quote"];
   const map = new Map<SearchHit["type"], SearchHit[]>();
   for (const hit of hits) {
     const arr = map.get(hit.type) ?? [];
@@ -103,9 +104,11 @@ function SearchRow({ hit }: { hit: SearchHit }) {
               ? `/gallery?open=${encodeURIComponent(hit.id)}`
               : hit.type === "music"
                 ? `/music?play=${encodeURIComponent(hit.id)}`
-                : hit.type === "poetry"
-                  ? `/poetry?id=${encodeURIComponent(hit.id)}`
-                  : contentPathHref(hit.path);
+                : hit.type === "video"
+                  ? `/videos?play=${encodeURIComponent(hit.id)}`
+                  : hit.type === "poetry"
+                    ? `/poetry?id=${encodeURIComponent(hit.id)}`
+                    : contentPathHref(hit.path);
   const crumbs = hit.path
     ? hit.path.replace(/\.md$/, "").split("/")
     : hit.type === "bookmark"
@@ -118,9 +121,11 @@ function SearchRow({ hit }: { hit: SearchHit }) {
             ? ["画廊"]
             : hit.type === "music"
               ? ["音乐 · 点击播放"]
-              : hit.type === "poetry"
-                ? ["诗词歌赋"]
-                : ["任务"];
+              : hit.type === "video"
+                ? ["视频 · 点击播放"]
+                : hit.type === "poetry"
+                  ? ["诗词歌赋"]
+                  : ["任务"];
   return (
     <li>
       <Link

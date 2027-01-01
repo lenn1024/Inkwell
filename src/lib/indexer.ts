@@ -1,6 +1,7 @@
 import { getDb, ftsUpsert, ftsDelete } from "./db";
 import { extractWikilinks, normalizeTitle } from "./wikilinks";
 import { listAllMdFiles, readPageFile } from "./content";
+import { countAttachmentsByPageMap } from "./attachments";
 
 export interface IndexedPageRow {
   id: string;
@@ -162,6 +163,7 @@ export interface NoteListRow {
   pinned: number;
   updated_at: string;
   word_count: number;
+  attachment_count: number;
   /** 正文摘要（剥 markdown 记号，≤120 字），列表卡片用 */
   excerpt: string;
 }
@@ -195,8 +197,13 @@ export function listNotes(): NoteListRow[] {
        WHERE p.type = 'note'
        ORDER BY p.pinned DESC, p.updated_at DESC`,
     )
-    .all() as (Omit<NoteListRow, "excerpt"> & { content: string })[];
-  return rows.map(({ content, ...r }) => ({ ...r, excerpt: makeExcerpt(content, r.title) }));
+    .all() as (Omit<NoteListRow, "excerpt" | "attachment_count"> & { content: string })[];
+  const attachCounts = countAttachmentsByPageMap();
+  return rows.map(({ content, ...r }) => ({
+    ...r,
+    attachment_count: attachCounts.get(r.id) ?? 0,
+    excerpt: makeExcerpt(content, r.title),
+  }));
 }
 
 /** 查询：按相对路径取页面行 */

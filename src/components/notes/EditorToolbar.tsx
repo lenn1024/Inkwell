@@ -25,6 +25,7 @@ import {
   ImagePlus,
   Loader2,
   CalendarDays,
+  Paperclip,
 } from "lucide-react";
 import { uploadImage } from "@/lib/image-upload";
 import { insertDateText, todayStr } from "@/lib/dates";
@@ -35,12 +36,21 @@ import { useToast } from "@/components/ui/Toast";
  * - 全部按钮在光标处/选区上直接执行，不移动焦点（mousedown preventDefault）
  * - 支持 H1/H2/H3、常用行内样式、高亮、链接、图片、列表/任务、引用、代码块与撤销重做
  */
-export function EditorToolbar({ editor }: { editor: Editor | null }) {
+export function EditorToolbar({
+  editor,
+  onAttachFiles,
+  attaching = false,
+}: {
+  editor: Editor | null;
+  onAttachFiles?: (files: File[]) => void;
+  attaching?: boolean;
+}) {
   const { toast } = useToast();
   const [linkEditing, setLinkEditing] = React.useState(false);
   const [linkDraft, setLinkDraft] = React.useState("");
   const [uploading, setUploading] = React.useState(false);
   const imageInputRef = React.useRef<HTMLInputElement>(null);
+  const attachInputRef = React.useRef<HTMLInputElement>(null);
   const [dateEditing, setDateEditing] = React.useState(false);
   const [dateDraft, setDateDraft] = React.useState(() => todayStr());
 
@@ -216,6 +226,32 @@ export function EditorToolbar({ editor }: { editor: Editor | null }) {
         className="hidden"
         onChange={onImagePicked}
       />
+      {onAttachFiles && (
+        <>
+          <ToolbarButton
+            label={attaching ? "附件上传中…" : "添加附件（支持 PDF / 文档 / 压缩包等）"}
+            disabled={attaching}
+            onClick={() => attachInputRef.current?.click()}
+          >
+            {attaching ? (
+              <Loader2 size={14} strokeWidth={1.85} className="animate-spin" />
+            ) : (
+              <Paperclip size={14} strokeWidth={1.85} />
+            )}
+          </ToolbarButton>
+          <input
+            ref={attachInputRef}
+            type="file"
+            multiple
+            className="hidden"
+            onChange={(e) => {
+              const files = e.target.files ? Array.from(e.target.files) : [];
+              e.target.value = "";
+              if (files.length > 0) onAttachFiles(files);
+            }}
+          />
+        </>
+      )}
       <ToolbarButton label={dateEditing ? "选择日期…" : "插入日期"} active={dateEditing} onClick={toggleDate}>
         <CalendarDays size={14} strokeWidth={1.85} />
       </ToolbarButton>

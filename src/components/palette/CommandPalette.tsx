@@ -4,7 +4,7 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Command } from "cmdk";
 import * as Dialog from "@radix-ui/react-dialog";
-import { Search, NotebookPen, ListTodo, Bookmark, Quote, FolderGit2, Images, Disc3, Feather, Loader2 } from "lucide-react";
+import { Search, NotebookPen, ListTodo, Bookmark, Quote, FolderGit2, Images, Disc3, Film, Feather, Loader2 } from "lucide-react";
 import { ALL_NAV_ITEMS } from "@/components/shell/nav";
 import { Kbd } from "@/components/ui/Kbd";
 import { searchContent } from "@/lib/actions/search";
@@ -30,6 +30,7 @@ const HIT_ICON = {
   project: FolderGit2,
   gallery: Images,
   music: Disc3,
+  video: Film,
 } as const;
 
 const HIT_LABEL = {
@@ -41,6 +42,7 @@ const HIT_LABEL = {
   project: "开源项目",
   gallery: "画廊",
   music: "音乐",
+  video: "视频",
 } as const;
 
 export function CommandPalette({
@@ -148,7 +150,7 @@ export function CommandPalette({
                   composingRef.current = true;
                 }}
                 onCompositionEnd={onCompositionEnd}
-                placeholder="搜索笔记、诗词歌赋、音乐、画廊、项目、金句、任务、收藏…"
+                placeholder="搜索笔记、诗词歌赋、音乐、视频、画廊、项目、金句、任务、收藏…"
                 className="h-13 w-full bg-transparent text-[15px] text-ink outline-none placeholder:text-ink-tertiary"
               />
               <Kbd>Esc</Kbd>
@@ -212,9 +214,11 @@ export function CommandPalette({
                                       ? navigate(`/gallery?open=${encodeURIComponent(hit.id)}`)
                                       : hit.type === "music"
                                         ? navigate(`/music?play=${encodeURIComponent(hit.id)}`)
-                                        : hit.type === "poetry"
-                                          ? navigate(`/poetry?id=${encodeURIComponent(hit.id)}`)
-                                          : navigate(contentHref(hit.path))
+                                        : hit.type === "video"
+                                          ? navigate(`/videos?play=${encodeURIComponent(hit.id)}`)
+                                          : hit.type === "poetry"
+                                            ? navigate(`/poetry?id=${encodeURIComponent(hit.id)}`)
+                                            : navigate(contentHref(hit.path))
                           }
                         />
                       ))}
@@ -249,7 +253,7 @@ export function CommandPalette({
 }
 
 function groupByType(hits: SearchHit[]): { type: keyof typeof HIT_LABEL; hits: SearchHit[] }[] {
-  const order: (keyof typeof HIT_LABEL)[] = ["note", "poetry", "music", "gallery", "project", "task", "bookmark", "quote"];
+  const order: (keyof typeof HIT_LABEL)[] = ["note", "poetry", "music", "video", "gallery", "project", "task", "bookmark", "quote"];
   const map = new Map<keyof typeof HIT_LABEL, SearchHit[]>();
   for (const hit of hits) {
     const arr = map.get(hit.type) ?? [];
@@ -305,9 +309,11 @@ function PaletteHitRow({ hit, onSelect }: { hit: SearchHit; onSelect: () => void
             ? ["画廊"]
             : hit.type === "music"
               ? ["音乐 · 点击播放"]
-              : hit.type === "poetry"
-                ? ["诗词歌赋"]
-                : ["任务"];
+              : hit.type === "video"
+                ? ["视频 · 点击播放"]
+                : hit.type === "poetry"
+                  ? ["诗词歌赋"]
+                  : ["任务"];
   return (
     <Command.Item
       value={`${hit.type}:${hit.title}:${hit.id}`}
