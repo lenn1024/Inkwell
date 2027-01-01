@@ -94,6 +94,7 @@ export function VideoCinemaPlayer({
   const [muted, setMuted] = React.useState(false);
   const [rate, setRate] = React.useState(1);
   const [isFullscreen, setIsFullscreen] = React.useState(false);
+  const [fillMode, setFillMode] = React.useState<"contain" | "cover">("contain");
   const [controlsVisible, setControlsVisible] = React.useState(true);
   const [subtitlesOn, setSubtitlesOn] = React.useState(Boolean(video.subtitle_path));
   const [customSubUrl, setCustomSubUrl] = React.useState<string | null>(null);
@@ -475,81 +476,8 @@ export function VideoCinemaPlayer({
   const progressPct = duration > 0 ? Math.min(100, Math.max(0, (currentTime / duration) * 100)) : 0;
 
   return (
-    <div className="fixed inset-0 z-50 flex animate-fade-in flex-col bg-black/95 text-white backdrop-blur-xl">
-      {/* 影院顶栏 */}
-      <header className="flex shrink-0 items-center justify-between gap-3 border-b border-white/10 bg-black/60 px-4 py-3 sm:px-6">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <button
-            type="button"
-            onClick={handleClose}
-            aria-label="返回视频库"
-            className="flex size-8 shrink-0 items-center justify-center rounded-full text-white/75 transition-colors hover:bg-white/10 hover:text-white"
-          >
-            <X size={18} />
-          </button>
-          <h2 className="truncate text-[15px] font-semibold text-white">{video.title}</h2>
-          {resBadge && (
-            <span className="shrink-0 rounded-full border border-white/20 bg-white/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-white/90">
-              {resBadge}
-            </span>
-          )}
-          <span className="hidden shrink-0 rounded-full border border-white/15 px-2 py-0.5 font-mono text-[10px] text-white/65 sm:inline">
-            {video.format} · {formatVideoSize(video.size_bytes)}
-          </span>
-          {transcodeMode && (
-            <span className="hidden shrink-0 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-emerald-300 sm:inline">
-              实时转码
-            </span>
-          )}
-        </div>
-
-        <div className="flex shrink-0 items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => onToggleFavorite(video)}
-            title={video.favorite === 1 ? "取消收藏" : "收藏视频"}
-            className={cn(
-              "flex size-8 items-center justify-center rounded-full transition-colors hover:bg-white/10",
-              video.favorite === 1 ? "text-rose-400" : "text-white/70 hover:text-white",
-            )}
-          >
-            <Heart size={15.5} fill={video.favorite === 1 ? "currentColor" : "none"} />
-          </button>
-          <button
-            type="button"
-            onClick={() => void handleSetCurrentFrameAsPoster()}
-            title="将当前画面设为视频海报"
-            className="hidden h-8 items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 text-[12px] text-white/80 transition-colors hover:bg-white/15 hover:text-white md:flex"
-          >
-            <ImageIcon size={13} />
-            设为海报
-          </button>
-          <button
-            type="button"
-            onClick={handleScreenshot}
-            title="截取当前画面下载 PNG"
-            className="hidden h-8 items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 text-[12px] text-white/80 transition-colors hover:bg-white/15 hover:text-white sm:flex"
-          >
-            <Camera size={13} />
-            截图
-          </button>
-          <button
-            type="button"
-            onClick={() => setNotesOpen((v) => !v)}
-            className={cn(
-              "flex h-8 items-center gap-1.5 rounded-full border px-3 text-[12px] font-medium transition-colors",
-              notesOpen
-                ? "border-accent bg-accent text-white"
-                : "border-white/15 bg-white/5 text-white/85 hover:bg-white/15",
-            )}
-          >
-            <NotebookPen size={13} />
-            观影笔记
-          </button>
-        </div>
-      </header>
-
-      {/* 影院主体：视频舞台 + 可折叠右侧笔记抽屉 */}
+    <div className="fixed inset-0 z-50 flex animate-fade-in bg-black text-white">
+      {/* 影院主体：全视口视频舞台 + 可折叠右侧笔记抽屉 */}
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <div
           ref={stageRef}
@@ -559,6 +487,84 @@ export function VideoCinemaPlayer({
           }}
           className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-black select-none"
         >
+          {/* 悬浮影院顶栏（播放时自动淡出，让视频真正占满 100% 视口） */}
+          <header
+            className={cn(
+              "absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-3 bg-gradient-to-b from-black/85 via-black/45 to-transparent px-4 pt-3 pb-8 transition-opacity duration-300 sm:px-6",
+              controlsVisible || !playing || notesOpen ? "opacity-100" : "pointer-events-none opacity-0",
+            )}
+          >
+            <div className="flex min-w-0 items-center gap-2.5">
+              <button
+                type="button"
+                onClick={handleClose}
+                aria-label="返回视频库"
+                className="flex size-8 shrink-0 items-center justify-center rounded-full bg-black/30 text-white/85 backdrop-blur-sm transition-colors hover:bg-white/15 hover:text-white"
+              >
+                <X size={18} />
+              </button>
+              <h2 className="truncate text-[15px] font-semibold text-white drop-shadow-sm">{video.title}</h2>
+              {resBadge && (
+                <span className="shrink-0 rounded-full border border-white/20 bg-black/45 px-2 py-0.5 font-mono text-[10px] font-semibold text-white/90 backdrop-blur-sm">
+                  {resBadge}
+                </span>
+              )}
+              <span className="hidden shrink-0 rounded-full border border-white/15 bg-black/40 px-2 py-0.5 font-mono text-[10px] text-white/75 backdrop-blur-sm sm:inline">
+                {video.format} · {formatVideoSize(video.size_bytes)}
+              </span>
+              {transcodeMode && (
+                <span className="hidden shrink-0 rounded-full border border-emerald-400/35 bg-emerald-500/20 px-2 py-0.5 text-[10px] font-medium text-emerald-200 backdrop-blur-sm sm:inline">
+                  实时转码
+                </span>
+              )}
+            </div>
+
+            <div className="flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => onToggleFavorite(video)}
+                title={video.favorite === 1 ? "取消收藏" : "收藏视频"}
+                className={cn(
+                  "flex size-8 items-center justify-center rounded-full bg-black/30 backdrop-blur-sm transition-colors hover:bg-white/15",
+                  video.favorite === 1 ? "text-rose-400" : "text-white/80 hover:text-white",
+                )}
+              >
+                <Heart size={15.5} fill={video.favorite === 1 ? "currentColor" : "none"} />
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleSetCurrentFrameAsPoster()}
+                title="将当前画面设为视频海报"
+                className="hidden h-8 items-center gap-1.5 rounded-full border border-white/15 bg-black/35 px-3 text-[12px] text-white/85 backdrop-blur-sm transition-colors hover:bg-white/15 hover:text-white md:flex"
+              >
+                <ImageIcon size={13} />
+                设为海报
+              </button>
+              <button
+                type="button"
+                onClick={handleScreenshot}
+                title="截取当前画面下载 PNG"
+                className="hidden h-8 items-center gap-1.5 rounded-full border border-white/15 bg-black/35 px-3 text-[12px] text-white/85 backdrop-blur-sm transition-colors hover:bg-white/15 hover:text-white sm:flex"
+              >
+                <Camera size={13} />
+                截图
+              </button>
+              <button
+                type="button"
+                onClick={() => setNotesOpen((v) => !v)}
+                className={cn(
+                  "flex h-8 items-center gap-1.5 rounded-full border px-3 text-[12px] font-medium backdrop-blur-sm transition-colors",
+                  notesOpen
+                    ? "border-accent bg-accent text-white"
+                    : "border-white/15 bg-black/35 text-white/90 hover:bg-white/15",
+                )}
+              >
+                <NotebookPen size={13} />
+                观影笔记
+              </button>
+            </div>
+          </header>
+
           <video
             ref={videoRef}
             key={`${video.id}:${transcodeMode ? `tc:${Math.round(streamOffset * 10)}` : "native"}`}
@@ -644,7 +650,10 @@ export function VideoCinemaPlayer({
                 `服务端转码播放该 ${video.format} 视频失败，请确认文件未损坏且本机已安装 FFmpeg。`,
               );
             }}
-            className="max-h-full max-w-full cursor-pointer object-contain"
+            className={cn(
+              "h-full w-full cursor-pointer",
+              fillMode === "cover" ? "object-cover" : "object-contain",
+            )}
           >
             {subtitleSrc && (
               <track
@@ -800,6 +809,21 @@ export function VideoCinemaPlayer({
                     className="music-range h-1 w-20 cursor-pointer appearance-none rounded-full bg-white/30"
                   />
                 </div>
+
+                {/* 画面比例：适应 / 铺满 */}
+                <button
+                  type="button"
+                  onClick={() => setFillMode((m) => (m === "contain" ? "cover" : "contain"))}
+                  title={fillMode === "contain" ? "切换为铺满画面" : "切换为完整适应屏幕"}
+                  className={cn(
+                    "hidden h-7 rounded-full border px-2.5 text-[11px] transition-colors sm:inline-flex sm:items-center",
+                    fillMode === "cover"
+                      ? "border-accent bg-accent/25 text-white"
+                      : "border-white/20 bg-white/10 text-white/85 hover:bg-white/20",
+                  )}
+                >
+                  {fillMode === "contain" ? "适应" : "铺满"}
+                </button>
 
                 {/* 倍速 */}
                 <button
