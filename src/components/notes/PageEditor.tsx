@@ -10,7 +10,21 @@ import TaskList from "@tiptap/extension-task-list";
 import TaskItem from "@tiptap/extension-task-item";
 import Image from "@tiptap/extension-image";
 import { Markdown } from "tiptap-markdown";
-import { ChevronLeft, Pin, PinOff, Plus, Trash2, X } from "lucide-react";
+import {
+  ArrowUpRight,
+  CalendarPlus,
+  Check,
+  ChevronLeft,
+  Clock,
+  Link2,
+  Paperclip,
+  Pencil,
+  Pin,
+  PinOff,
+  Plus,
+  Trash2,
+  X,
+} from "lucide-react";
 import { WikiLink } from "@/lib/markdown/Wikilink";
 import { Highlight } from "@/lib/markdown/Highlight";
 import { PaperUnderline } from "@/lib/markdown/Underline";
@@ -21,7 +35,7 @@ import { resetSaveIndicator, setSaveIndicator } from "@/lib/save-indicator";
 import { useGlobalHotkeys } from "@/lib/hotkeys";
 import { useToast } from "@/components/ui/Toast";
 import { contentHref } from "@/lib/routes";
-import { fmtWhen } from "@/lib/format";
+import { fmtDateTime, fmtWhen } from "@/lib/format";
 import {
   attachmentDownloadHref,
   attachmentInlineHref,
@@ -40,13 +54,22 @@ function getMarkdown(editor: Editor): string | null {
   return typeof md?.getMarkdown === "function" ? md.getMarkdown() : null;
 }
 
+export interface NoteBacklinkRef {
+  id: string;
+  title: string;
+  path: string;
+  updatedAt: string;
+}
+
 export interface PageEditorProps {
   page: PageData;
   pages: PageRef[];
   docTitle?: string;
   metaEditable?: boolean;
   pinned?: boolean;
+  initialMode?: "read" | "edit";
   initialAttachments?: NoteAttachment[];
+  backlinks?: NoteBacklinkRef[];
 }
 
 export function PageEditor({
@@ -55,13 +78,23 @@ export function PageEditor({
   docTitle,
   metaEditable = false,
   pinned = false,
+  initialMode = "edit",
   initialAttachments = [],
+  backlinks = [],
 }: PageEditorProps) {
   const router = useRouter();
   const { toast } = useToast();
   const initialRef = React.useRef(page.body);
+  const [mode, setMode] = React.useState<"read" | "edit">(metaEditable ? initialMode : "edit");
+  const isEditing = !metaEditable || mode === "edit";
+  const isEditingRef = React.useRef(isEditing);
+  isEditingRef.current = isEditing;
+
   const [suggest, setSuggest] = React.useState<{ from: number; query: string } | null>(null);
   const [wordCount, setWordCount] = React.useState(page.wordCount);
+  const [updatedAt, setUpdatedAt] = React.useState(page.updatedAt);
+  React.useEffect(() => setUpdatedAt(page.updatedAt), [page.updatedAt]);
+  const [isEmptyBody, setIsEmptyBody] = React.useState(() => page.body.trim().length === 0);
   const [isPinned, setIsPinned] = React.useState(pinned);
   const [pinBusy, setPinBusy] = React.useState(false);
 
@@ -92,6 +125,7 @@ export function PageEditor({
 
   const editor = useEditor({
     immediatelyRender: false,
+    editable: isEditing,
     extensions: [
       StarterKit.configure({ link: { openOnClick: false, autolink: false }, underline: false }),
       TaskList,
@@ -113,9 +147,21 @@ export function PageEditor({
         const el = event.target as HTMLElement | null;
         const anchor = el?.closest?.("a[href]") as HTMLAnchorElement | null;
         const href = anchor?.getAttribute("href") ?? "";
-        if (href.startsWith("/api/notes/attachments/")) {
-          window.open(href, "_blank", "noopener,noreferrer");
-          return true;
+        if (href) {
+          if (href.startsWith("/api/notes/attachments/")) {
+            window.open(href, "_blank", "noopener,noreferrer");
+            return true;
+          }
+          if (!isEditingRef.current) {
+            if (/^https?:\/\//i.test(href) || href.startsWith("mailto:")) {
+              window.open(href, "_blank", "noopener,noreferrer");
+              return true;
+            }
+            if (href.startsWith("/")) {
+              router.push(href);
+              return true;
+            }
+          }
         }
         const target = el?.closest?.("[data-wikilink]");
         if (!target) return false;
@@ -127,13 +173,23 @@ export function PageEditor({
           router.push(contentHref(existing.path));
         } else {
           void createNote({ title: wikilink }).then((res) => {
-            if (res.ok && res.data) router.push(contentHref(res.data.path));
+            if (res.ok && res.data) router.push(`${contentHref(res.data.path)}?edit=1`);
           });
         }
         return true;
       },
     },
   });
+
+  // 切换阅读详情 / 编辑模式时实时同步 TipTap editable 状态
+  React.useEffect(() => {
+    if (!editor || editor.isDestroyed) return;
+    editor.setEditable(isEditing);
+    if (!isEditing) {
+      setSuggest(null);
+      resetSaveIndicator();
+    }
+  }, [editor, isEditing]);
 
   // 「[[」触发补全
   React.useEffect(() => {
@@ -180,16 +236,56 @@ export function PageEditor({
   // 字数实时更新
   React.useEffect(() => {
     if (!editor) return;
-    const handler = () => setWordCount((editor.getText().trim() || "").length);
+    const handler = () => {
+      const len = (editor.getText().trim() || "").length;
+      setWordCount(len);
+      const md = getMarkdown(editor);
+      setIsEmptyBody((md ?? "").trim().length === 0 && len === 0);
+    };
     editor.on("update", handler);
     return () => {
       editor.off("update", handler);
     };
   }, [editor]);
 
-  // ⌘S 立即保存
-  const saveNowRef = React.useRef<() => void>(() => {});
-  useGlobalHotkeys([{ combo: "mod+s", inEditor: true, handler: () => saveNowRef.current() }]);
+  // ⌘S 立即保存；详情页按 E 快速进入编辑
+  const saveNowRef = React.useRef<() => Promise<void>>(async () => {});
+  const enterEditMode = React.useCallback(() => {
+    if (!metaEditable) return;
+    setMode("edit");
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      if (url.searchParams.get("edit") !== "1") {
+        url.searchParams.set("edit", "1");
+        window.history.replaceState(null, "", url.pathname + url.search);
+      }
+    }
+    window.setTimeout(() => editor?.commands.focus("end"), 30);
+  }, [editor, metaEditable]);
+
+  const exitEditMode = React.useCallback(async () => {
+    if (!metaEditable) return;
+    await saveNowRef.current();
+    setMode("read");
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      if (url.searchParams.has("edit")) {
+        url.searchParams.delete("edit");
+        window.history.replaceState(null, "", url.pathname + url.search);
+      }
+    }
+    router.refresh();
+  }, [metaEditable, router]);
+
+  useGlobalHotkeys([
+    { combo: "mod+s", inEditor: true, handler: () => void saveNowRef.current() },
+    {
+      combo: "e",
+      handler: () => {
+        if (metaEditable && !isEditingRef.current) enterEditMode();
+      },
+    },
+  ]);
 
   // autosave
   React.useEffect(() => {
@@ -207,6 +303,7 @@ export function PageEditor({
       if (disposed || editor.isDestroyed) return;
       if (res.ok) {
         initialRef.current = markdown;
+        setUpdatedAt(new Date().toISOString().slice(0, 16).replace("T", " "));
         setSaveIndicator("saved");
         const stamp = ++idleToken;
         window.setTimeout(() => {
@@ -216,7 +313,7 @@ export function PageEditor({
         setSaveIndicator("dirty");
       }
     };
-    saveNowRef.current = () => void saveNow();
+    saveNowRef.current = saveNow;
 
     const handler = () => {
       const markdown = getMarkdown(editor);
@@ -245,6 +342,7 @@ export function PageEditor({
     const res = await updatePage({ id: page.id, title: t });
     if (res.ok) {
       setTitle(t);
+      setUpdatedAt(new Date().toISOString().slice(0, 16).replace("T", " "));
       router.refresh();
     } else {
       setTitle(page.title);
@@ -437,6 +535,7 @@ export function PageEditor({
   }
 
   const displayTitle = metaEditable ? title : docTitle ?? page.title;
+  const readMinutes = Math.max(1, Math.ceil(wordCount / 360));
 
   return (
     <div className="mx-auto w-full max-w-[48rem] pb-12">
@@ -451,11 +550,46 @@ export function PageEditor({
             全部笔记
           </Link>
 
-          <div className="flex items-center gap-2 text-xs text-ink-tertiary">
-            <span className="font-mono tabular-nums">{fmtWhen(page.updatedAt)}</span>
+          <div className="flex flex-wrap items-center gap-1.5 text-xs text-ink-tertiary">
+            <span className="hidden font-mono tabular-nums sm:inline" title={`创建时间：${fmtDateTime(page.createdAt)}`}>
+              创建 {fmtDateTime(page.createdAt)}
+            </span>
+            <span aria-hidden className="hidden sm:inline">·</span>
+            <span className="font-mono tabular-nums" title={`最后编辑：${fmtDateTime(updatedAt)}`}>
+              最后编辑 {fmtDateTime(updatedAt)}
+            </span>
             <span aria-hidden>·</span>
             <span className="font-mono tabular-nums">{wordCount} 字</span>
-            <span aria-hidden className="mx-0.5 h-3.5 w-px bg-hairline-strong" />
+            {attachments.length > 0 && (
+              <>
+                <span aria-hidden>·</span>
+                <span className="inline-flex items-center gap-0.5 font-mono tabular-nums">
+                  <Paperclip size={11} strokeWidth={1.8} aria-hidden />
+                  {attachments.length}
+                </span>
+              </>
+            )}
+            <span aria-hidden className="mx-1 h-3.5 w-px bg-hairline-strong" />
+            {isEditing ? (
+              <button
+                type="button"
+                onClick={() => void exitEditMode()}
+                className="inline-flex h-7.5 items-center gap-1 rounded-btn bg-accent px-2.5 text-xs font-medium text-white shadow-xs transition-colors hover:bg-accent-hover"
+              >
+                <Check size={13} strokeWidth={2.2} aria-hidden />
+                完成编辑
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={enterEditMode}
+                title="编辑笔记（快捷键 E）"
+                className="inline-flex h-7.5 items-center gap-1 rounded-btn bg-accent px-2.5 text-xs font-medium text-white shadow-xs transition-colors hover:bg-accent-hover"
+              >
+                <Pencil size={12.5} strokeWidth={2} aria-hidden />
+                编辑
+              </button>
+            )}
             <button
               type="button"
               disabled={pinBusy}
@@ -487,13 +621,13 @@ export function PageEditor({
         </div>
       )}
 
-      {/* 宣纸写作区 */}
+      {/* 宣纸阅读 / 写作区 */}
       <article
-        onDragOver={metaEditable ? handlePaperDragOver : undefined}
-        onDrop={metaEditable ? handlePaperDrop : undefined}
+        onDragOver={metaEditable && isEditing ? handlePaperDragOver : undefined}
+        onDrop={metaEditable && isEditing ? handlePaperDrop : undefined}
         className="paper-sheet relative rounded-paper border border-paper-hairline-strong/80 bg-paper-bg px-6 py-10 shadow-paper sm:px-12 sm:py-12"
       >
-        {metaEditable ? (
+        {metaEditable && isEditing ? (
           <input
             type="text"
             value={title}
@@ -505,10 +639,69 @@ export function PageEditor({
             className="paper-title-input"
           />
         ) : (
-          displayTitle && <h1 className="paper-doc-title">{displayTitle}</h1>
+          displayTitle && (
+            <h1 className="paper-doc-title flex items-center gap-2.5">
+              <span>{displayTitle}</span>
+              {isPinned && metaEditable && (
+                <span className="inline-flex shrink-0 items-center gap-0.5 rounded-chip bg-paper-accent/12 px-2 py-0.5 text-[11px] font-medium tracking-normal text-paper-accent">
+                  <Pin size={11} strokeWidth={2} />
+                  置顶
+                </span>
+              )}
+            </h1>
+          )
         )}
 
-        {metaEditable && (
+        {/* 详情页元信息与标签行 */}
+        {metaEditable && !isEditing && (
+          <div className="mb-7 border-b border-paper-hairline pb-5">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[12px] text-paper-ink-subtle">
+              <span className="inline-flex items-center gap-1 font-mono tabular-nums">
+                <CalendarPlus size={12} strokeWidth={1.75} aria-hidden />
+                创建于 {fmtDateTime(page.createdAt)}
+              </span>
+              <span aria-hidden>·</span>
+              <span className="inline-flex items-center gap-1 font-mono tabular-nums">
+                <Clock size={12} strokeWidth={1.75} aria-hidden />
+                最后编辑 {fmtDateTime(updatedAt)}
+              </span>
+              <span aria-hidden>·</span>
+              <span className="font-mono tabular-nums">{wordCount} 字</span>
+              {wordCount > 0 && (
+                <>
+                  <span aria-hidden>·</span>
+                  <span>约 {readMinutes} 分钟阅读</span>
+                </>
+              )}
+              {attachments.length > 0 && (
+                <>
+                  <span aria-hidden>·</span>
+                  <span className="inline-flex items-center gap-1">
+                    <Paperclip size={11.5} strokeWidth={1.8} aria-hidden />
+                    {attachments.length} 个附件
+                  </span>
+                </>
+              )}
+            </div>
+
+            {tags.length > 0 && (
+              <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                {tags.map((t) => (
+                  <Link
+                    key={t}
+                    href={`/notes?tag=${encodeURIComponent(t)}`}
+                    className="paper-tag-chip transition-colors hover:border-paper-accent/60 hover:text-paper-accent"
+                  >
+                    #{t}
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* 编辑模式标签编辑行 */}
+        {metaEditable && isEditing && (
           <div className="mb-6 flex flex-wrap items-center gap-1.5">
             {tags.map((t) => (
               <span key={t} className="paper-tag-chip">
@@ -548,13 +741,31 @@ export function PageEditor({
           </div>
         )}
 
-        <EditorToolbar
-          editor={editor}
-          onAttachFiles={metaEditable ? (files) => void uploadAttachments(files) : undefined}
-          attaching={attaching}
-        />
-        <EditorContent editor={editor} />
-        {editor && suggest && (
+        {isEditing && (
+          <EditorToolbar
+            editor={editor}
+            onAttachFiles={metaEditable ? (files) => void uploadAttachments(files) : undefined}
+            attaching={attaching}
+          />
+        )}
+
+        {!isEditing && isEmptyBody ? (
+          <div className="rounded-[12px] border border-dashed border-paper-hairline-strong/80 bg-paper-tint/35 px-6 py-12 text-center">
+            <p className="text-[14px] text-paper-ink-subtle">这篇笔记还没有正文内容</p>
+            <button
+              type="button"
+              onClick={enterEditMode}
+              className="mt-4 inline-flex h-8.5 items-center gap-1.5 rounded-btn bg-paper-accent px-4 text-[13px] font-medium text-white transition-opacity hover:opacity-90"
+            >
+              <Pencil size={13} strokeWidth={2} />
+              开始书写
+            </button>
+          </div>
+        ) : (
+          <EditorContent editor={editor} />
+        )}
+
+        {isEditing && editor && suggest && (
           <WikilinkSuggest
             editor={editor}
             from={suggest.from}
@@ -565,13 +776,14 @@ export function PageEditor({
           />
         )}
 
-        {(metaEditable || attachments.length > 0) && (
+        {(isEditing ? metaEditable || attachments.length > 0 : attachments.length > 0) && (
           <NoteAttachmentsPanel
             attachments={attachments}
+            readOnly={!isEditing}
             uploading={attaching}
             uploadProgress={attachProgress}
             onPickFiles={(files) => void uploadAttachments(files)}
-            onInsertLink={insertAttachmentLink}
+            onInsertLink={isEditing ? insertAttachmentLink : undefined}
             onRenamed={(id, filename) => {
               setAttachments((prev) => prev.map((a) => (a.id === id ? { ...a, filename } : a)));
             }}
@@ -583,9 +795,38 @@ export function PageEditor({
         )}
       </article>
 
+      {/* 反向链接（详情页阅读时展示引用了当前笔记的其他笔记） */}
+      {metaEditable && !isEditing && backlinks.length > 0 && (
+        <section aria-label="反向链接" className="studio-card mt-5 p-4.5">
+          <h2 className="mb-2.5 flex items-center gap-1.5 text-[12.5px] font-semibold text-ink-muted">
+            <Link2 size={13.5} strokeWidth={1.85} className="text-accent" aria-hidden />
+            反向链接
+            <span className="font-mono text-[11px] font-normal text-ink-tertiary">{backlinks.length}</span>
+          </h2>
+          <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {backlinks.map((item) => (
+              <li key={item.id}>
+                <Link
+                  href={contentHref(item.path)}
+                  className="group flex items-center justify-between gap-2 rounded-btn border border-hairline bg-surface-2/60 px-3 py-2 text-[13px] transition-colors hover:border-accent/50 hover:bg-surface-2"
+                >
+                  <span className="truncate font-medium text-ink group-hover:text-accent">{item.title}</span>
+                  <span className="flex shrink-0 items-center gap-1 font-mono text-[11px] text-ink-tertiary">
+                    {fmtWhen(item.updatedAt, false)}
+                    <ArrowUpRight size={12} className="opacity-60 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-accent" />
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {!metaEditable && (
-        <footer className="mt-4 flex items-center gap-3 text-[12.5px] text-ink-subtle">
-          <span>{fmtWhen(page.updatedAt)}</span>
+        <footer className="mt-4 flex flex-wrap items-center gap-3 text-[12.5px] text-ink-subtle">
+          <span className="font-mono tabular-nums">创建于 {fmtDateTime(page.createdAt)}</span>
+          <span aria-hidden>·</span>
+          <span className="font-mono tabular-nums">最后编辑 {fmtDateTime(updatedAt)}</span>
           <span aria-hidden>·</span>
           <span>{wordCount} 字</span>
           {page.tags.length > 0 && (

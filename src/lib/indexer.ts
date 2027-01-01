@@ -161,6 +161,7 @@ export interface NoteListRow {
   title: string;
   tags: string;
   pinned: number;
+  created_at: string;
   updated_at: string;
   word_count: number;
   attachment_count: number;
@@ -192,7 +193,7 @@ function makeExcerpt(body: string, title: string): string {
 export function listNotes(): NoteListRow[] {
   const rows = getDb()
     .prepare(
-      `SELECT p.id, p.path, p.title, p.tags, p.pinned, p.updated_at, p.word_count, f.content AS content
+      `SELECT p.id, p.path, p.title, p.tags, p.pinned, p.created_at, p.updated_at, p.word_count, f.content AS content
        FROM pages p JOIN pages_fts f ON f.id = p.id
        WHERE p.type = 'note'
        ORDER BY p.pinned DESC, p.updated_at DESC`,

@@ -62,17 +62,19 @@ const KIND_STYLE: Record<
 
 export interface NoteAttachmentsPanelProps {
   attachments: NoteAttachment[];
-  uploading: boolean;
+  readOnly?: boolean;
+  uploading?: boolean;
   uploadProgress?: { done: number; total: number; name: string } | null;
-  onPickFiles: (files: File[]) => void;
+  onPickFiles?: (files: File[]) => void;
   onInsertLink?: (attachment: NoteAttachment) => void;
-  onRenamed: (id: string, filename: string) => void;
-  onDeleted: (id: string) => void;
+  onRenamed?: (id: string, filename: string) => void;
+  onDeleted?: (id: string) => void;
 }
 
 export function NoteAttachmentsPanel({
   attachments,
-  uploading,
+  readOnly = false,
+  uploading = false,
   uploadProgress,
   onPickFiles,
   onInsertLink,
@@ -102,16 +104,16 @@ export function NoteAttachmentsPanel({
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const files = e.target.files ? Array.from(e.target.files) : [];
     e.target.value = "";
-    if (files.length > 0) onPickFiles(files);
+    if (files.length > 0) onPickFiles?.(files);
   }
 
   function handleDrop(e: React.DragEvent) {
-    if (!e.dataTransfer?.files?.length) return;
+    if (readOnly || !e.dataTransfer?.files?.length) return;
     e.preventDefault();
     e.stopPropagation();
     setDragOver(false);
     const files = Array.from(e.dataTransfer.files);
-    if (files.length > 0) onPickFiles(files);
+    if (files.length > 0) onPickFiles?.(files);
   }
 
   function startRename(att: NoteAttachment) {
@@ -127,7 +129,7 @@ export function NoteAttachmentsPanel({
     try {
       const res = await renameNoteAttachmentAction({ id: att.id, filename: next });
       if (res.ok && res.data) {
-        onRenamed(att.id, res.data.filename);
+        onRenamed?.(att.id, res.data.filename);
         toast({ title: "附件已重命名", variant: "success", duration: 1800 });
       } else {
         toast({ title: "重命名失败", description: res.error, variant: "error" });
@@ -148,7 +150,7 @@ export function NoteAttachmentsPanel({
       const res = await deleteNoteAttachmentAction({ id: att.id });
       if (res.ok) {
         if (previewItem?.id === att.id) setPreviewItem(null);
-        onDeleted(att.id);
+        onDeleted?.(att.id);
         toast({ title: "已删除附件", variant: "success", duration: 1800 });
       } else {
         toast({ title: "删除失败", description: res.error, variant: "error" });
@@ -158,28 +160,36 @@ export function NoteAttachmentsPanel({
     }
   }
 
+  if (readOnly && attachments.length === 0) return null;
+
   return (
     <section
       aria-label="笔记附件"
-      onDragOver={(e) => {
-        if (!e.dataTransfer?.types?.includes("Files")) return;
-        e.preventDefault();
-        setDragOver(true);
-      }}
-      onDragLeave={() => setDragOver(false)}
-      onDrop={handleDrop}
+      onDragOver={
+        readOnly
+          ? undefined
+          : (e) => {
+              if (!e.dataTransfer?.types?.includes("Files")) return;
+              e.preventDefault();
+              setDragOver(true);
+            }
+      }
+      onDragLeave={readOnly ? undefined : () => setDragOver(false)}
+      onDrop={readOnly ? undefined : handleDrop}
       className={cn(
         "mt-10 border-t border-paper-hairline pt-6 transition-colors",
         dragOver && "rounded-xl border border-dashed border-paper-accent bg-paper-accent/5 px-4 pb-4",
       )}
     >
-      <input
-        ref={inputRef}
-        type="file"
-        multiple
-        className="hidden"
-        onChange={handleFileChange}
-      />
+      {!readOnly && (
+        <input
+          ref={inputRef}
+          type="file"
+          multiple
+          className="hidden"
+          onChange={handleFileChange}
+        />
+      )}
 
       {attachments.length === 0 && !uploading ? (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-dashed border-paper-hairline-strong/80 bg-paper-tint/45 px-3.5 py-2.5">
@@ -214,21 +224,23 @@ export function NoteAttachmentsPanel({
               )}
             </div>
 
-            <button
-              type="button"
-              disabled={uploading}
-              onClick={() => inputRef.current?.click()}
-              className="inline-flex h-7.5 items-center gap-1 rounded-[7px] border border-paper-hairline-strong bg-paper-card px-2.5 text-[12px] font-medium text-paper-ink transition-colors hover:border-paper-accent/60 hover:text-paper-accent disabled:opacity-50"
-            >
-              {uploading ? (
-                <Loader2 size={12.5} className="animate-spin text-paper-accent" />
-              ) : (
-                <Plus size={12.5} strokeWidth={2} />
-              )}
-              {uploading && uploadProgress
-                ? `上传中 (${uploadProgress.done + 1}/${uploadProgress.total})…`
-                : "添加附件"}
-            </button>
+            {!readOnly && (
+              <button
+                type="button"
+                disabled={uploading}
+                onClick={() => inputRef.current?.click()}
+                className="inline-flex h-7.5 items-center gap-1 rounded-[7px] border border-paper-hairline-strong bg-paper-card px-2.5 text-[12px] font-medium text-paper-ink transition-colors hover:border-paper-accent/60 hover:text-paper-accent disabled:opacity-50"
+              >
+                {uploading ? (
+                  <Loader2 size={12.5} className="animate-spin text-paper-accent" />
+                ) : (
+                  <Plus size={12.5} strokeWidth={2} />
+                )}
+                {uploading && uploadProgress
+                  ? `上传中 (${uploadProgress.done + 1}/${uploadProgress.total})…`
+                  : "添加附件"}
+              </button>
+            )}
           </div>
 
           <ul className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -330,7 +342,7 @@ export function NoteAttachmentsPanel({
                       </button>
                     )}
 
-                    {onInsertLink && (
+                    {!readOnly && onInsertLink && (
                       <button
                         type="button"
                         title="插入链接到正文光标处"
@@ -352,32 +364,36 @@ export function NoteAttachmentsPanel({
                       <Download size={13.5} strokeWidth={1.8} />
                     </a>
 
-                    <button
-                      type="button"
-                      title="重命名"
-                      aria-label="重命名附件"
-                      disabled={isBusy}
-                      onClick={() => startRename(att)}
-                      className="hidden size-7 items-center justify-center rounded-[6px] text-paper-ink-subtle transition-colors hover:bg-paper-tint hover:text-paper-ink sm:flex"
-                    >
-                      <Pencil size={13} strokeWidth={1.75} />
-                    </button>
+                    {!readOnly && (
+                      <>
+                        <button
+                          type="button"
+                          title="重命名"
+                          aria-label="重命名附件"
+                          disabled={isBusy}
+                          onClick={() => startRename(att)}
+                          className="hidden size-7 items-center justify-center rounded-[6px] text-paper-ink-subtle transition-colors hover:bg-paper-tint hover:text-paper-ink sm:flex"
+                        >
+                          <Pencil size={13} strokeWidth={1.75} />
+                        </button>
 
-                    <button
-                      type="button"
-                      title={isConfirming ? "再点一次确认删除" : "删除附件"}
-                      aria-label={isConfirming ? "确认删除附件" : "删除附件"}
-                      disabled={isBusy}
-                      onClick={() => void handleDelete(att)}
-                      className={cn(
-                        "flex h-7 items-center justify-center rounded-[6px] text-[11px] font-medium transition-colors disabled:opacity-40",
-                        isConfirming
-                          ? "bg-error/15 px-1.5 text-error"
-                          : "size-7 text-paper-ink-subtle hover:bg-error/12 hover:text-error",
-                      )}
-                    >
-                      {isConfirming ? "确认?" : <Trash2 size={13.5} strokeWidth={1.75} />}
-                    </button>
+                        <button
+                          type="button"
+                          title={isConfirming ? "再点一次确认删除" : "删除附件"}
+                          aria-label={isConfirming ? "确认删除附件" : "删除附件"}
+                          disabled={isBusy}
+                          onClick={() => void handleDelete(att)}
+                          className={cn(
+                            "flex h-7 items-center justify-center rounded-[6px] text-[11px] font-medium transition-colors disabled:opacity-40",
+                            isConfirming
+                              ? "bg-error/15 px-1.5 text-error"
+                              : "size-7 text-paper-ink-subtle hover:bg-error/12 hover:text-error",
+                          )}
+                        >
+                          {isConfirming ? "确认?" : <Trash2 size={13.5} strokeWidth={1.75} />}
+                        </button>
+                      </>
+                    )}
                   </div>
                 </li>
               );

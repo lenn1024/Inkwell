@@ -34,3 +34,10 @@ export function fmtWhen(iso: string, withTime = true): string {
   if (d.getFullYear() === now.getFullYear()) return withTime ? `${md} ${pad2(d.getHours())}:${pad2(d.getMinutes())}` : md;
   return `${d.getFullYear()}年${md}`;
 }
+
+/** 本地时区精确到分的完整时间：YYYY-MM-DD HH:mm */
+export function fmtDateTime(iso: string): string {
+  const d = parseStamp(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}

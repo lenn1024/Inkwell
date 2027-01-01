@@ -6,6 +6,7 @@ export interface PageData {
   aliases: string[];
   tags: string[];
   body: string;
+  createdAt: string;
   updatedAt: string;
   wordCount: number;
 }

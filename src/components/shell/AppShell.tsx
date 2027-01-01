@@ -60,7 +60,7 @@ export function AppShell({
     const res = await createNote({});
     setCreatingNote(false);
     if (res.ok && res.data) {
-      router.push(`/notes/${encodeURIComponent(res.data.path.replace(/^notes\//, "").replace(/\.md$/, ""))}`);
+      router.push(`/notes/${encodeURIComponent(res.data.path.replace(/^notes\//, "").replace(/\.md$/, ""))}?edit=1`);
     } else {
       toast({ title: "新建失败", description: res.error, variant: "error" });
     }

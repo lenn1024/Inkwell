@@ -3,12 +3,12 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { LayoutGrid, List, NotebookPen, Paperclip, Pin, PinOff, Plus, Search, Trash2, X } from "lucide-react";
+import { LayoutGrid, List, NotebookPen, Paperclip, Pencil, Pin, PinOff, Plus, Search, Trash2, X } from "lucide-react";
 import { createNote, setNotePinned } from "@/lib/actions/notes";
 import { deletePage } from "@/lib/actions/pages";
 import { useToast } from "@/components/ui/Toast";
 import { useGlobalHotkeys } from "@/lib/hotkeys";
-import { fmtWhen } from "@/lib/format";
+import { fmtDateTime, fmtWhen } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { NoteListRow } from "@/lib/indexer";
 
@@ -90,7 +90,7 @@ export function NotesBrowser({ notes, activeTag }: NotesBrowserProps) {
     const res = await createNote({});
     setCreating(false);
     if (res.ok && res.data) {
-      router.push(`/notes/${encodeURIComponent(res.data.path.replace(/^notes\//, "").replace(/\.md$/, ""))}`);
+      router.push(`/notes/${encodeURIComponent(res.data.path.replace(/^notes\//, "").replace(/\.md$/, ""))}?edit=1`);
     } else {
       toast({ title: "新建失败", description: res.error, variant: "error" });
     }
@@ -377,6 +377,14 @@ function NoteCard({ note, layout, activeTag, busy, confirming, onTogglePin, onDe
             actionsVisible ? "opacity-100" : "opacity-0 group-hover:opacity-100 focus-within:opacity-100",
           )}
         >
+          <Link
+            href={`${noteHref(note.path)}?edit=1`}
+            title="直接编辑"
+            aria-label="直接编辑笔记"
+            className="flex size-7 items-center justify-center rounded-btn text-ink-tertiary transition-colors hover:bg-surface-3 hover:text-ink"
+          >
+            <Pencil size={13.5} strokeWidth={1.75} />
+          </Link>
           <button
             type="button"
             title={note.pinned ? "取消置顶" : "置顶"}
@@ -412,7 +420,19 @@ function NoteCard({ note, layout, activeTag, busy, confirming, onTogglePin, onDe
 
       {/* 底部元信息行 */}
       <div className="mt-3.5 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[11.5px] text-ink-tertiary">
-        <span className="font-mono tabular-nums text-ink-subtle">{fmtWhen(note.updated_at, false)}</span>
+        <span
+          title={`创建时间：${fmtDateTime(note.created_at)}`}
+          className="font-mono tabular-nums text-ink-tertiary"
+        >
+          创建 {fmtWhen(note.created_at, true)}
+        </span>
+        <span aria-hidden>·</span>
+        <span
+          title={`最后编辑：${fmtDateTime(note.updated_at)}`}
+          className="font-mono tabular-nums text-ink-subtle"
+        >
+          编辑 {fmtWhen(note.updated_at, true)}
+        </span>
         {note.word_count > 0 && (
           <>
             <span aria-hidden>·</span>
