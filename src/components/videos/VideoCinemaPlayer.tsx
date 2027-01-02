@@ -3,6 +3,7 @@
 import * as React from "react";
 import {
   Camera,
+  Cast,
   ChevronLeft,
   ChevronRight,
   Heart,
@@ -17,6 +18,7 @@ import {
   RotateCw,
   Save,
   Subtitles,
+  Tv,
   Volume2,
   VolumeX,
   X,
@@ -27,16 +29,19 @@ import {
   formatVideoSize,
   needsServerTranscode,
   srtToWebVtt,
+  videoPosterHref,
   videoStreamHref,
   videoSubtitleHref,
   type VideoRow,
 } from "@/lib/videos-core";
+import type { DlnaDevice, DlnaPlaybackStatus } from "@/lib/dlna";
 import { saveVideoProgress, updateVideoMeta } from "@/lib/actions/videos";
 import { useMusicPlayer } from "@/components/music/MusicPlayerContext";
 import {
   captureCurrentFrameAsPoster,
   probeAndCapturePosterOnServer,
 } from "./poster-capture";
+import { VideoCastPopover } from "./VideoCastPopover";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/lib/utils";
 
@@ -100,10 +105,41 @@ export function VideoCinemaPlayer({
   const [customSubUrl, setCustomSubUrl] = React.useState<string | null>(null);
   const [playbackError, setPlaybackError] = React.useState<string | null>(null);
 
+  // 局域网 DLNA 投屏状态
+  const [castDevice, setCastDevice] = React.useState<DlnaDevice | null>(null);
+  const [castConnecting, setCastConnecting] = React.useState(false);
+  const [castForceTranscode, setCastForceTranscode] = React.useState(false);
+  const [castTranscoded, setCastTranscoded] = React.useState(false);
+  const [castDelivery, setCastDelivery] = React.useState<"native" | "hls" | "mp4">("native");
+  const [castStreamOffset, setCastStreamOffset] = React.useState(0);
+  const [castState, setCastState] = React.useState<DlnaPlaybackStatus["state"]>("UNKNOWN");
+  const [canAirPlay, setCanAirPlay] = React.useState(false);
+
   const transcodeModeRef = React.useRef(transcodeMode);
   const streamOffsetRef = React.useRef(streamOffset);
+  const castDeviceRef = React.useRef<DlnaDevice | null>(castDevice);
+  const castTranscodedRef = React.useRef(castTranscoded);
+  const castDeliveryRef = React.useRef<"native" | "hls" | "mp4">(castDelivery);
+  const castStreamOffsetRef = React.useRef(castStreamOffset);
+  const castForceTranscodeRef = React.useRef(castForceTranscode);
+  const seekLockUntilRef = React.useRef(0);
+  const currentTimeRef = React.useRef(currentTime);
+  const playingRef = React.useRef(playing);
   transcodeModeRef.current = transcodeMode;
   streamOffsetRef.current = streamOffset;
+  castDeviceRef.current = castDevice;
+  castTranscodedRef.current = castTranscoded;
+  castDeliveryRef.current = castDelivery;
+  castStreamOffsetRef.current = castStreamOffset;
+  castForceTranscodeRef.current = castForceTranscode;
+  currentTimeRef.current = currentTime;
+  playingRef.current = playing;
+
+  // 检测 Safari 原生隔空播放 AirPlay 能力
+  React.useEffect(() => {
+    const el = videoRef.current as (HTMLVideoElement & { webkitShowPlaybackTargetPicker?: () => void }) | null;
+    setCanAirPlay(typeof el?.webkitShowPlaybackTargetPicker === "function");
+  }, [video.id]);
 
   // 右侧观影笔记与元信息抽屉
   const [notesOpen, setNotesOpen] = React.useState(false);
@@ -184,16 +220,22 @@ export function VideoCinemaPlayer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [video.id]);
 
-  // 持久化当前播放进度
+  // 持久化当前播放进度（支持本机播放与局域网投屏）
   const persistProgress = React.useCallback(
-    (force = false) => {
+    (force = false, overridePos?: number) => {
       const el = videoRef.current;
-      if (!el) return;
-      const pos = transcodeModeRef.current
-        ? streamOffsetRef.current + el.currentTime
-        : el.currentTime;
+      const pos =
+        typeof overridePos === "number"
+          ? overridePos
+          : castDeviceRef.current
+            ? currentTimeRef.current
+            : el
+              ? transcodeModeRef.current
+                ? streamOffsetRef.current + el.currentTime
+                : el.currentTime
+              : currentTimeRef.current;
       const dur =
-        !transcodeModeRef.current && Number.isFinite(el.duration) && el.duration > 0
+        !castDeviceRef.current && !transcodeModeRef.current && el && Number.isFinite(el.duration) && el.duration > 0
           ? el.duration
           : duration > 0
             ? duration
@@ -208,8 +250,8 @@ export function VideoCinemaPlayer({
         id: video.id,
         last_position: Math.round(pos * 10) / 10,
         duration: dur ? Math.round(dur * 10) / 10 : video.duration,
-        width: el.videoWidth || video.width,
-        height: el.videoHeight || video.height,
+        width: el?.videoWidth || video.width,
+        height: el?.videoHeight || video.height,
         play_count: incrementPlay ? video.play_count + 1 : video.play_count,
       };
       onVideoUpdated(patch);
@@ -217,19 +259,190 @@ export function VideoCinemaPlayer({
         id: video.id,
         position: pos,
         duration: dur,
-        width: el.videoWidth || undefined,
-        height: el.videoHeight || undefined,
+        width: el?.videoWidth || undefined,
+        height: el?.videoHeight || undefined,
         incrementPlay,
       });
     },
     [duration, onVideoUpdated, video.duration, video.height, video.id, video.play_count, video.width],
   );
 
-  // 关闭前保存进度
+  // 向局域网 DLNA 设备发送控制指令
+  const sendCastControl = React.useCallback(async (payload: Record<string, unknown>) => {
+    const res = await fetch("/api/videos/dlna/control", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    return (await res.json()) as {
+      ok: boolean;
+      error?: string;
+      transcoded?: boolean;
+      delivery?: "native" | "hls" | "mp4";
+      duration?: number;
+      status?: DlnaPlaybackStatus;
+    };
+  }, []);
+
+  // 投屏到指定局域网设备
+  const castToDevice = React.useCallback(
+    async (
+      device: DlnaDevice,
+      opts?: { videoId?: string; startSec?: number; forceTranscode?: boolean; silent?: boolean },
+    ) => {
+      const targetVideoId = opts?.videoId ?? video.id;
+      const startSec = opts?.startSec ?? currentTimeRef.current;
+      const forceTc = opts?.forceTranscode ?? castForceTranscodeRef.current;
+      setCastConnecting(true);
+      // 暂停本机播放，避免双端同时出声
+      videoRef.current?.pause();
+      try {
+        const json = await sendCastControl({
+          action: "cast",
+          device,
+          videoId: targetVideoId,
+          startSec,
+          forceTranscode: forceTc,
+        });
+        if (!json.ok) {
+          toast({
+            title: `投屏至「${device.name}」失败`,
+            description: json.error ?? "请确认设备处于开机待机状态且与电脑在同一 Wi-Fi",
+            variant: "error",
+          });
+          return false;
+        }
+        const usedTc = Boolean(json.transcoded);
+        const delivery = json.delivery ?? (usedTc ? "mp4" : "native");
+        if (json.duration && json.duration > 0) {
+          setDuration(json.duration);
+        }
+        setCastDevice(device);
+        setCastTranscoded(usedTc);
+        setCastDelivery(delivery);
+        setCastStreamOffset(delivery === "mp4" ? Math.max(0, Math.floor(startSec)) : 0);
+        seekLockUntilRef.current = Date.now() + 2_600;
+        setCastState("PLAYING");
+        setPlaying(true);
+        setPlaybackError(null);
+        setControlsVisible(true);
+        if (!opts?.silent) {
+          toast({
+            title: `已投屏至「${device.name}」`,
+            description:
+              delivery === "hls"
+                ? "已启用 VOD HLS 硬件转码推送（支持显示总时长与电视/网页快进快退）"
+                : usedTc
+                  ? "已通过 FFmpeg 兼容流推送（H.264/MP4）"
+                  : "局域网原画质直推播放中",
+            variant: "success",
+            duration: 2800,
+          });
+        }
+        return true;
+      } catch {
+        toast({ title: `连接「${device.name}」失败`, variant: "error" });
+        return false;
+      } finally {
+        setCastConnecting(false);
+      }
+    },
+    [sendCastControl, toast, video.id],
+  );
+
+  // 断开投屏并切回本机播放
+  const disconnectCast = React.useCallback(
+    (resumeLocal = true) => {
+      const dev = castDeviceRef.current;
+      if (!dev) return;
+      persistProgress(true);
+      void sendCastControl({ action: "stop", device: dev }).catch(() => {});
+      const resumePos = currentTimeRef.current;
+      setCastDevice(null);
+      setCastState("STOPPED");
+      setCastTranscoded(false);
+      setCastDelivery("native");
+      setCastStreamOffset(0);
+      if (resumeLocal) {
+        if (transcodeModeRef.current) {
+          setStreamOffset(resumePos);
+        } else if (videoRef.current) {
+          if (resumePos > 1) videoRef.current.currentTime = resumePos;
+          void videoRef.current.play().catch(() => {});
+        }
+        toast({ title: "已切回本机播放", variant: "default", duration: 2000 });
+      }
+    },
+    [persistProgress, sendCastControl, toast],
+  );
+
+  // 投屏中切换上一部/下一部视频时，自动推送新视频到同一台局域网设备
+  const lastCastVideoIdRef = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    const dev = castDeviceRef.current;
+    if (!dev) {
+      lastCastVideoIdRef.current = null;
+      return;
+    }
+    if (lastCastVideoIdRef.current === null) {
+      lastCastVideoIdRef.current = video.id;
+      return;
+    }
+    if (lastCastVideoIdRef.current !== video.id) {
+      lastCastVideoIdRef.current = video.id;
+      const resumePos =
+        video.last_position > 3 && (!video.duration || video.last_position < video.duration * 0.96)
+          ? video.last_position
+          : 0;
+      void castToDevice(dev, { videoId: video.id, startSec: resumePos });
+    }
+  }, [castToDevice, video.duration, video.id, video.last_position]);
+
+  // 投屏期间每 2 秒轮询电视端播放状态与进度
+  React.useEffect(() => {
+    if (!castDevice) return;
+    let active = true;
+    const poll = async () => {
+      try {
+        const json = await sendCastControl({ action: "status", device: castDevice });
+        if (!active || !json.ok || !json.status) return;
+        const st = json.status;
+        setCastState(st.state);
+        if (st.state === "PLAYING") setPlaying(true);
+        else if (st.state === "PAUSED_PLAYBACK" || st.state === "STOPPED") setPlaying(false);
+
+        if (st.duration > 0 && castDeliveryRef.current !== "mp4") {
+          setDuration(st.duration);
+        }
+        if (Date.now() >= seekLockUntilRef.current && (st.currentTime > 0 || st.state === "PLAYING")) {
+          const absPos =
+            castDeliveryRef.current === "mp4"
+              ? castStreamOffsetRef.current + st.currentTime
+              : st.currentTime;
+          if (absPos > 0) {
+            setCurrentTime(absPos);
+            persistProgress(false, absPos);
+          }
+        }
+      } catch {
+        /* 忽略单次轮询抖动 */
+      }
+    };
+    const id = window.setInterval(() => void poll(), 2_000);
+    return () => {
+      active = false;
+      window.clearInterval(id);
+    };
+  }, [castDevice, persistProgress, sendCastControl]);
+
+  // 关闭前保存进度并停止远程投屏
   const handleClose = React.useCallback(() => {
     persistProgress(true);
+    if (castDeviceRef.current) {
+      void sendCastControl({ action: "stop", device: castDeviceRef.current }).catch(() => {});
+    }
     onClose();
-  }, [onClose, persistProgress]);
+  }, [onClose, persistProgress, sendCastControl]);
 
   // 自动隐藏控制栏
   const wakeControls = React.useCallback(() => {
@@ -260,6 +473,15 @@ export function VideoCinemaPlayer({
   }, []);
 
   const togglePlay = React.useCallback(() => {
+    const dev = castDeviceRef.current;
+    if (dev) {
+      const nextPlaying = !playingRef.current;
+      setPlaying(nextPlaying);
+      setCastState(nextPlaying ? "PLAYING" : "PAUSED_PLAYBACK");
+      void sendCastControl({ action: nextPlaying ? "play" : "pause", device: dev }).catch(() => {});
+      wakeControls();
+      return;
+    }
     const el = videoRef.current;
     if (!el) return;
     if (el.paused) {
@@ -268,16 +490,39 @@ export function VideoCinemaPlayer({
       el.pause();
     }
     wakeControls();
-  }, [wakeControls]);
+  }, [sendCastControl, wakeControls]);
 
   const seekTo = React.useCallback(
     (targetSec: number) => {
+      const dev = castDeviceRef.current;
       const el = videoRef.current;
       const max =
-        !transcodeModeRef.current && el && Number.isFinite(el.duration) && el.duration > 0
+        !dev && !transcodeModeRef.current && el && Number.isFinite(el.duration) && el.duration > 0
           ? el.duration
           : duration;
       const clamped = Math.max(0, max > 0 ? Math.min(targetSec, Math.max(0, max - 0.5)) : targetSec);
+
+      if (dev) {
+        seekLockUntilRef.current = Date.now() + 3_000;
+        setCurrentTime(clamped);
+        if (castDeliveryRef.current === "mp4") {
+          void castToDevice(dev, { startSec: clamped, silent: true });
+        } else {
+          void sendCastControl({ action: "seek", device: dev, seconds: clamped })
+            .then((res) => {
+              if (!res.ok) {
+                // 若部分电视固件不支持 SOAP Seek，自动从目标时间重新推送
+                void castToDevice(dev, { startSec: clamped, silent: true });
+              }
+            })
+            .catch(() => {
+              void castToDevice(dev, { startSec: clamped, silent: true });
+            });
+        }
+        wakeControls();
+        return;
+      }
+
       if (transcodeModeRef.current) {
         setStreamOffset(clamped);
         setCurrentTime(clamped);
@@ -287,20 +532,42 @@ export function VideoCinemaPlayer({
       }
       wakeControls();
     },
-    [duration, wakeControls],
+    [castToDevice, duration, sendCastControl, wakeControls],
   );
 
   const seekBy = React.useCallback(
     (delta: number) => {
       const el = videoRef.current;
-      const now = el
-        ? transcodeModeRef.current
-          ? streamOffsetRef.current + el.currentTime
-          : el.currentTime
-        : currentTime;
+      const now = castDeviceRef.current
+        ? currentTimeRef.current
+        : el
+          ? transcodeModeRef.current
+            ? streamOffsetRef.current + el.currentTime
+            : el.currentTime
+          : currentTime;
       seekTo(now + delta);
     },
     [currentTime, seekTo],
+  );
+
+  const applyVolume = React.useCallback(
+    (nextVol: number, nextMuted = nextVol === 0) => {
+      const v = Math.max(0, Math.min(1, nextVol));
+      setVolume(v);
+      setMuted(nextMuted);
+      if (videoRef.current) {
+        videoRef.current.volume = v;
+        videoRef.current.muted = nextMuted;
+      }
+      if (castDeviceRef.current) {
+        void sendCastControl({
+          action: "volume",
+          device: castDeviceRef.current,
+          volume: nextMuted ? 0 : v,
+        }).catch(() => {});
+      }
+    },
+    [sendCastControl],
   );
 
   const toggleFullscreen = React.useCallback(() => {
@@ -357,29 +624,13 @@ export function VideoCinemaPlayer({
         seekBy(-10);
       } else if (e.key === "ArrowUp") {
         e.preventDefault();
-        const el = videoRef.current;
-        if (el) {
-          const next = Math.min(1, Math.round((el.volume + 0.1) * 10) / 10);
-          el.volume = next;
-          el.muted = false;
-          setVolume(next);
-          setMuted(false);
-        }
+        applyVolume(Math.round((volume + 0.1) * 10) / 10, false);
       } else if (e.key === "ArrowDown") {
         e.preventDefault();
-        const el = videoRef.current;
-        if (el) {
-          const next = Math.max(0, Math.round((el.volume - 0.1) * 10) / 10);
-          el.volume = next;
-          setVolume(next);
-        }
+        applyVolume(Math.round((volume - 0.1) * 10) / 10);
       } else if (e.key === "m" || e.key === "M") {
         e.preventDefault();
-        const el = videoRef.current;
-        if (el) {
-          el.muted = !el.muted;
-          setMuted(el.muted);
-        }
+        applyVolume(volume, !muted);
       } else if (e.key === "f" || e.key === "F") {
         e.preventDefault();
         toggleFullscreen();
@@ -390,7 +641,7 @@ export function VideoCinemaPlayer({
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [handleClose, seekBy, toggleFullscreen, togglePiP, togglePlay]);
+  }, [applyVolume, handleClose, muted, seekBy, toggleFullscreen, togglePiP, togglePlay, volume]);
 
   function handleScreenshot() {
     const el = videoRef.current;
@@ -473,6 +724,8 @@ export function VideoCinemaPlayer({
 
   const subtitleSrc = customSubUrl ?? (video.subtitle_path ? videoSubtitleHref(video.id) : null);
   const resBadge = formatResolutionBadge(video.width, video.height);
+  const posterUrl = videoPosterHref(video.poster_path);
+  const autoTranscode = needsServerTranscode(video.format);
   const progressPct = duration > 0 ? Math.min(100, Math.max(0, (currentTime / duration) * 100)) : 0;
 
   return (
@@ -491,7 +744,9 @@ export function VideoCinemaPlayer({
           <header
             className={cn(
               "absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-3 bg-gradient-to-b from-black/85 via-black/45 to-transparent px-4 pt-3 pb-8 transition-opacity duration-300 sm:px-6",
-              controlsVisible || !playing || notesOpen ? "opacity-100" : "pointer-events-none opacity-0",
+              controlsVisible || !playing || notesOpen || Boolean(castDevice)
+                ? "opacity-100"
+                : "pointer-events-none opacity-0",
             )}
           >
             <div className="flex min-w-0 items-center gap-2.5">
@@ -520,6 +775,27 @@ export function VideoCinemaPlayer({
             </div>
 
             <div className="flex shrink-0 items-center gap-1.5">
+              <VideoCastPopover
+                activeDevice={castDevice}
+                connecting={castConnecting}
+                forceTranscode={castForceTranscode}
+                autoTranscode={autoTranscode}
+                canAirPlay={canAirPlay}
+                onToggleForceTranscode={(next) => {
+                  setCastForceTranscode(next);
+                  if (castDeviceRef.current) {
+                    void castToDevice(castDeviceRef.current, { forceTranscode: next });
+                  }
+                }}
+                onSelectDevice={(dev) => void castToDevice(dev)}
+                onDisconnect={() => disconnectCast(true)}
+                onOpenAirPlay={() => {
+                  const el = videoRef.current as
+                    | (HTMLVideoElement & { webkitShowPlaybackTargetPicker?: () => void })
+                    | null;
+                  el?.webkitShowPlaybackTargetPicker?.();
+                }}
+              />
               <button
                 type="button"
                 onClick={() => onToggleFavorite(video)}
@@ -568,16 +844,21 @@ export function VideoCinemaPlayer({
           <video
             ref={videoRef}
             key={`${video.id}:${transcodeMode ? `tc:${Math.round(streamOffset * 10)}` : "native"}`}
-            src={videoStreamHref(
-              video.id,
-              transcodeMode ? { transcode: true, start: streamOffset } : undefined,
-            )}
-            autoPlay
+            src={
+              castDevice
+                ? undefined
+                : videoStreamHref(
+                    video.id,
+                    transcodeMode ? { transcode: true, start: streamOffset } : undefined,
+                  )
+            }
+            autoPlay={!castDevice}
             playsInline
             crossOrigin="anonymous"
             onClick={togglePlay}
             onDoubleClick={toggleFullscreen}
             onLoadedMetadata={(e) => {
+              if (castDeviceRef.current) return;
               const el = e.currentTarget;
               if (!transcodeModeRef.current && Number.isFinite(el.duration) && el.duration > 0) {
                 setDuration(el.duration);
@@ -633,6 +914,7 @@ export function VideoCinemaPlayer({
               if (hasNext) onNext();
             }}
             onError={() => {
+              if (castDeviceRef.current) return;
               if (!transcodeModeRef.current) {
                 const resumeFrom = currentTime > 1 ? currentTime : 0;
                 setTranscodeMode(true);
@@ -652,6 +934,7 @@ export function VideoCinemaPlayer({
             }}
             className={cn(
               "h-full w-full cursor-pointer",
+              castDevice && "hidden",
               fillMode === "cover" ? "object-cover" : "object-contain",
             )}
           >
@@ -666,6 +949,127 @@ export function VideoCinemaPlayer({
             )}
           </video>
 
+          {/* 局域网投屏遥控舞台 */}
+          {castDevice && (
+            <div className="relative flex h-full w-full items-center justify-center overflow-hidden px-6">
+              {posterUrl && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={posterUrl}
+                  alt=""
+                  aria-hidden
+                  className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-25 blur-2xl"
+                />
+              )}
+              <div className="relative z-10 flex w-full max-w-lg flex-col items-center rounded-3xl border border-white/15 bg-black/65 p-7 text-center shadow-2xl backdrop-blur-xl">
+                <div className="flex items-center gap-2 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-3 py-1 text-[11.5px] font-medium text-emerald-200">
+                  <span className="size-2 animate-pulse rounded-full bg-emerald-400" />
+                  <Tv size={13} />
+                  <span>正在投屏至 · {castDevice.name}</span>
+                </div>
+
+                {posterUrl ? (
+                  <div className="mt-5 aspect-video w-full max-w-[320px] overflow-hidden rounded-xl border border-white/15 shadow-lg">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={posterUrl} alt={video.title} className="h-full w-full object-cover" />
+                  </div>
+                ) : (
+                  <div className="mt-5 flex size-20 items-center justify-center rounded-2xl border border-white/15 bg-white/5 text-accent">
+                    <Cast size={32} />
+                  </div>
+                )}
+
+                <h3 className="mt-4 line-clamp-2 text-[17px] font-semibold text-white">{video.title}</h3>
+                <p className="mt-1.5 flex flex-wrap items-center justify-center gap-2 font-mono text-[11.5px] text-white/55">
+                  <span>{castDevice.host}</span>
+                  <span>·</span>
+                  <span>
+                    {castState === "PLAYING"
+                      ? "播放中"
+                      : castState === "PAUSED_PLAYBACK"
+                        ? "已暂停"
+                        : castState === "TRANSITIONING"
+                          ? "缓冲中…"
+                          : "已连接"}
+                  </span>
+                  {castTranscoded && (
+                    <>
+                      <span>·</span>
+                      <span className="text-emerald-300">
+                        {castDelivery === "hls" ? "HLS 硬件转码 · 可拖拽" : "FFmpeg 兼容流"}
+                      </span>
+                    </>
+                  )}
+                </p>
+
+                {/* 电视端实时时间与快捷快退/快进遥控 */}
+                <div className="mt-4 flex flex-col items-center gap-3">
+                  <div className="font-mono text-[15px] font-medium tabular-nums text-white/95">
+                    {formatDuration(currentTime)}{" "}
+                    <span className="text-white/40">/</span>{" "}
+                    <span className="text-white/75">{formatDuration(duration)}</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => seekBy(-30)}
+                      title="快退 30 秒"
+                      className="rounded-full border border-white/15 bg-white/10 px-2.5 py-1 font-mono text-[11.5px] text-white/85 transition-colors hover:bg-white/20 hover:text-white"
+                    >
+                      -30s
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => seekBy(-10)}
+                      title="快退 10 秒 (←)"
+                      className="rounded-full border border-white/15 bg-white/10 px-2.5 py-1 font-mono text-[11.5px] text-white/85 transition-colors hover:bg-white/20 hover:text-white"
+                    >
+                      -10s
+                    </button>
+                    <button
+                      type="button"
+                      onClick={togglePlay}
+                      aria-label={playing ? "暂停" : "播放"}
+                      className="flex size-10 items-center justify-center rounded-full bg-white text-black shadow-lg transition-transform hover:scale-105 active:scale-95"
+                    >
+                      {playing ? (
+                        <Pause size={17} fill="currentColor" />
+                      ) : (
+                        <Play size={17} fill="currentColor" className="translate-x-[1px]" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => seekBy(10)}
+                      title="快进 10 秒 (→)"
+                      className="rounded-full border border-white/15 bg-white/10 px-2.5 py-1 font-mono text-[11.5px] text-white/85 transition-colors hover:bg-white/20 hover:text-white"
+                    >
+                      +10s
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => seekBy(30)}
+                      title="快进 30 秒"
+                      className="rounded-full border border-white/15 bg-white/10 px-2.5 py-1 font-mono text-[11.5px] text-white/85 transition-colors hover:bg-white/20 hover:text-white"
+                    >
+                      +30s
+                    </button>
+                  </div>
+                </div>
+
+                <div className="mt-5 flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => disconnectCast(true)}
+                    className="rounded-full border border-white/20 bg-white/10 px-4 py-1.5 text-[12.5px] font-medium text-white transition-colors hover:bg-white/20"
+                  >
+                    切回本机播放
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* 编码不兼容友好提示 */}
           {playbackError && (
             <div className="absolute inset-x-6 top-1/2 mx-auto max-w-md -translate-y-1/2 rounded-2xl border border-white/15 bg-black/85 p-5 text-center backdrop-blur-md">
@@ -677,8 +1081,8 @@ export function VideoCinemaPlayer({
           {/* 悬浮底部影院控制条 */}
           <div
             className={cn(
-              "absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/55 to-transparent px-4 pt-12 pb-4 transition-opacity duration-300 sm:px-7",
-              controlsVisible || !playing ? "opacity-100" : "pointer-events-none opacity-0",
+              "absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/90 via-black/55 to-transparent px-4 pt-12 pb-4 transition-opacity duration-300 sm:px-7",
+              controlsVisible || !playing || Boolean(castDevice) ? "opacity-100" : "pointer-events-none opacity-0",
             )}
           >
             {/* 进度条 */}
@@ -757,7 +1161,7 @@ export function VideoCinemaPlayer({
                   type="button"
                   onClick={() => seekBy(-10)}
                   title="快退 10 秒 (←)"
-                  className="hidden size-8 items-center justify-center rounded-full text-white/75 hover:bg-white/15 hover:text-white sm:flex"
+                  className="flex size-8 items-center justify-center rounded-full text-white/75 hover:bg-white/15 hover:text-white"
                 >
                   <RotateCcw size={15.5} />
                 </button>
@@ -765,7 +1169,7 @@ export function VideoCinemaPlayer({
                   type="button"
                   onClick={() => seekBy(10)}
                   title="快进 10 秒 (→)"
-                  className="hidden size-8 items-center justify-center rounded-full text-white/75 hover:bg-white/15 hover:text-white sm:flex"
+                  className="flex size-8 items-center justify-center rounded-full text-white/75 hover:bg-white/15 hover:text-white"
                 >
                   <RotateCw size={15.5} />
                 </button>
@@ -781,12 +1185,7 @@ export function VideoCinemaPlayer({
                 <div className="hidden items-center gap-1.5 sm:flex">
                   <button
                     type="button"
-                    onClick={() => {
-                      const el = videoRef.current;
-                      if (!el) return;
-                      el.muted = !el.muted;
-                      setMuted(el.muted);
-                    }}
+                    onClick={() => applyVolume(volume, !muted)}
                     className="flex size-8 items-center justify-center rounded-full text-white/80 hover:bg-white/15 hover:text-white"
                   >
                     {muted || volume === 0 ? <VolumeX size={16} /> : <Volume2 size={16} />}
@@ -797,15 +1196,7 @@ export function VideoCinemaPlayer({
                     max={1}
                     step={0.02}
                     value={muted ? 0 : volume}
-                    onChange={(e) => {
-                      const v = Number(e.target.value);
-                      setVolume(v);
-                      setMuted(v === 0);
-                      if (videoRef.current) {
-                        videoRef.current.volume = v;
-                        videoRef.current.muted = v === 0;
-                      }
-                    }}
+                    onChange={(e) => applyVolume(Number(e.target.value))}
                     className="music-range h-1 w-20 cursor-pointer appearance-none rounded-full bg-white/30"
                   />
                 </div>

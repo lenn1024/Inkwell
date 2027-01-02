@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
   buildDidlLiteMetadata,
+  buildVideoDidlLiteMetadata,
+  classifyDlnaDeviceKind,
   formatDlnaTime,
   isXiaoAiDevice,
   parseDeviceDescriptionXml,
   parseDlnaTime,
 } from "../src/lib/dlna";
 import { evaluateDlnaProgress } from "../src/lib/dlna-sync";
+import { buildVodM3u8Playlist, parseTimeSeekRangeHeader } from "../src/lib/video-hls";
 
 describe("dlna helpers", () => {
   it("formats and parses DLNA REL_TIME strings", () => {
@@ -57,7 +60,45 @@ describe("dlna helpers", () => {
       avTransportUrl: "http://192.168.31.88:49152/upnp/control/AVTransport1",
       renderingControlUrl: "http://192.168.31.88:49152/upnp/control/RenderingControl1",
       isXiaoAi: true,
+      deviceKind: "speaker",
     });
+  });
+
+  it("classifies LAN DLNA device kinds and builds video DIDL-Lite metadata", () => {
+    expect(classifyDlnaDeviceKind("客厅小米电视", "Xiaomi", "MiTV")).toBe("tv");
+    expect(classifyDlnaDeviceKind("卧室极米投影仪", "XGIMI", "H3S")).toBe("projector");
+    expect(classifyDlnaDeviceKind("Kodi (MacBook)", "XBMC", "Kodi")).toBe("box");
+    expect(classifyDlnaDeviceKind("小爱音箱 Pro", "Xiaomi", "LX06")).toBe("speaker");
+
+    const vDidl = buildVideoDidlLiteMetadata({
+      title: "星际穿越 & 4K",
+      mimeType: "video/mp4",
+      streamUrl: "http://192.168.31.10:51234/video/tok/vid.mp4",
+      posterUrl: "http://192.168.31.10:51234/vposter/tok/vid.jpg",
+      duration: 10140,
+      sizeBytes: 4294967296,
+      width: 3840,
+      height: 2160,
+    });
+    expect(vDidl).toContain("<dc:title>星际穿越 &amp; 4K</dc:title>");
+    expect(vDidl).toContain("<upnp:class>object.item.videoItem.movie</upnp:class>");
+    expect(vDidl).toContain('resolution="3840x2160"');
+    expect(vDidl).toContain('duration="02:49:00"');
+    expect(vDidl).toContain("<upnp:albumArtURI>http://192.168.31.10:51234/vposter/tok/vid.jpg</upnp:albumArtURI>");
+  });
+
+  it("builds VOD HLS playlists with exact duration and parses TimeSeekRange headers", () => {
+    const m3u8 = buildVodM3u8Playlist(15, 6);
+    expect(m3u8).toContain("#EXT-X-PLAYLIST-TYPE:VOD");
+    expect(m3u8).toContain("#EXTINF:6.000,\nseg-00000.ts");
+    expect(m3u8).toContain("#EXTINF:6.000,\nseg-00001.ts");
+    expect(m3u8).toContain("#EXTINF:3.000,\nseg-00002.ts");
+    expect(m3u8).toContain("#EXT-X-ENDLIST");
+
+    expect(parseTimeSeekRangeHeader("npt=123.500-")).toBe(123.5);
+    expect(parseTimeSeekRangeHeader("npt=00:21:35-")).toBe(1295);
+    expect(parseTimeSeekRangeHeader("npt=01:02:03-02:00:00")).toBe(3723);
+    expect(parseTimeSeekRangeHeader(undefined)).toBeNull();
   });
 
   it("builds valid escaped DIDL-Lite metadata with album art", () => {

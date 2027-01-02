@@ -210,6 +210,11 @@ export function createTranscodedMp4WebStream(
 
   const safeStart = Number.isFinite(startSec) && startSec > 0 ? Math.round(startSec * 10) / 10 : 0;
 
+  const useVt = process.platform === "darwin";
+  const videoCodecArgs = useVt
+    ? ["-c:v", "h264_videotoolbox", "-q:v", "62", "-pix_fmt", "yuv420p"]
+    : ["-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p"];
+
   const args = [
     "-hide_banner",
     "-loglevel",
@@ -224,14 +229,7 @@ export function createTranscodedMp4WebStream(
     // 保证偶数宽高，防止老式 RMVB 奇数分辨率导致 H.264 编码器报错
     "-vf",
     "scale=trunc(iw/2)*2:trunc(ih/2)*2",
-    "-c:v",
-    "libx264",
-    "-preset",
-    "veryfast",
-    "-crf",
-    "23",
-    "-pix_fmt",
-    "yuv420p",
+    ...videoCodecArgs,
     "-g",
     "48",
     "-c:a",

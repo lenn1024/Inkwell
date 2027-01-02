@@ -17,6 +17,21 @@ import { randomBytes } from "node:crypto";
 import { UPLOADS_DIR } from "./paths";
 import { getMusicTrackById, isPathInsideRegisteredMusicFolder } from "./music";
 import { getAudioExtInfo, type MusicTrackRow } from "./music-core";
+import { getVideoById } from "./videos";
+import { getVideoExtInfo, needsServerTranscode, type VideoRow } from "./videos-core";
+import {
+  createTranscodedMp4WebStream,
+  probeVideoMetaWithFfprobe,
+  resolveAuthorizedVideoPath,
+} from "./video-transcode";
+import {
+  buildVodM3u8Playlist,
+  getOrProduceHlsSegment,
+  parseTimeSeekRangeHeader,
+  prewarmHlsSegment,
+} from "./video-hls";
+
+export type DlnaDeviceKind = "tv" | "projector" | "box" | "speaker" | "renderer";
 
 export interface DlnaDevice {
   id: string;
@@ -28,6 +43,7 @@ export interface DlnaDevice {
   avTransportUrl: string;
   renderingControlUrl: string | null;
   isXiaoAi: boolean;
+  deviceKind?: DlnaDeviceKind;
 }
 
 export interface DlnaPlaybackStatus {
@@ -82,6 +98,28 @@ export function isXiaoAiDevice(name: string, manufacturer: string, model: string
   return /小爱|xiaoai|xiaomi|mi\s*ai|mijia|米家|lx0|l05|l06|l09|l15|s12|oh2|oh2p/.test(combined);
 }
 
+/** 识别局域网 DLNA 渲染器类别（用于视频投屏列表优先展示电视/投影仪/盒子） */
+export function classifyDlnaDeviceKind(
+  name: string,
+  manufacturer: string,
+  model: string,
+): DlnaDeviceKind {
+  const combined = `${name} ${manufacturer} ${model}`.toLowerCase();
+  if (/投影|projector|xgimi|极米|jmgo|坚果|dangbei|当贝|fengmi|峰米|benq|epson/.test(combined)) {
+    return "projector";
+  }
+  if (/tv|电视|bravia|sony|hisense|海信|tcl|skyworth|创维|changhong|长虹|samsung|lg\s*webos|philips|sharp|mitv|小米电视|雷鸟|ffalcon|vidda/.test(combined)) {
+    return "tv";
+  }
+  if (/box|盒子|kodi|plex|infuse|vlc|potplayer|乐播|lebo|airpin|apple\s*tv|fire\s*tv|shield|chromecast|mibox|小米盒子|极光|银河奇异果|云视听/.test(combined)) {
+    return "box";
+  }
+  if (/音箱|speaker|soundbar|sonos|homepod|bose|jbl|marshall|小爱|xiaoai|天猫精灵|小度/.test(combined)) {
+    return "speaker";
+  }
+  return "renderer";
+}
+
 /** 解析 UPnP Device Description XML，提取名称、厂商与控制 URL */
 export function parseDeviceDescriptionXml(xml: string, locationUrl: string): DlnaDevice | null {
   const readTag = (src: string, tag: string): string => {
@@ -132,6 +170,7 @@ export function parseDeviceDescriptionXml(xml: string, locationUrl: string): Dln
     avTransportUrl,
     renderingControlUrl,
     isXiaoAi: isXiaoAiDevice(friendlyName, manufacturer, model),
+    deviceKind: classifyDlnaDeviceKind(friendlyName, manufacturer, model),
   };
 }
 
@@ -173,6 +212,45 @@ export function buildDidlLiteMetadata(opts: {
   );
 }
 
+/** 构造标准视频 DIDL-Lite 元数据（智能电视 / 投影仪 / 电视盒子 / Kodi / 乐播投屏通用） */
+export function buildVideoDidlLiteMetadata(opts: {
+  title: string;
+  mimeType: string;
+  streamUrl: string;
+  posterUrl?: string | null;
+  duration?: number | null;
+  sizeBytes?: number | null;
+  width?: number | null;
+  height?: number | null;
+  transcoded?: boolean;
+  /** byte: DLNA.ORG_OP=01（MP4/HLS 可拖动），time: DLNA.ORG_OP=10（TimeSeekRange 时间拖动），none: 00 */
+  seekMode?: "byte" | "time" | "none";
+}): string {
+  const durAttr = opts.duration && opts.duration > 0 ? ` duration="${formatDlnaTime(opts.duration)}"` : "";
+  const sizeAttr =
+    !opts.transcoded && opts.sizeBytes && opts.sizeBytes > 0 ? ` size="${Math.floor(opts.sizeBytes)}"` : "";
+  const resAttr =
+    opts.width && opts.height && opts.width > 0 && opts.height > 0
+      ? ` resolution="${opts.width}x${opts.height}"`
+      : "";
+  const mode = opts.seekMode ?? (opts.transcoded ? "time" : "byte");
+  const op = mode === "byte" ? "01" : mode === "time" ? "10" : "00";
+  const protocolInfo = `http-get:*:${opts.mimeType}:DLNA.ORG_OP=${op};DLNA.ORG_CI=${opts.transcoded ? "1" : "0"};DLNA.ORG_FLAGS=01700000000000000000000000000000`;
+  const artTag = opts.posterUrl ? `<upnp:albumArtURI>${escapeXml(opts.posterUrl)}</upnp:albumArtURI>` : "";
+
+  return (
+    `<DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/" ` +
+    `xmlns:dc="http://purl.org/dc/elements/1.1/" ` +
+    `xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/">` +
+    `<item id="0" parentID="-1" restricted="1">` +
+    `<dc:title>${escapeXml(opts.title || "Inkwell Video")}</dc:title>` +
+    artTag +
+    `<upnp:class>object.item.videoItem.movie</upnp:class>` +
+    `<res protocolInfo="${escapeXml(protocolInfo)}"${durAttr}${sizeAttr}${resAttr}>${escapeXml(opts.streamUrl)}</res>` +
+    `</item></DIDL-Lite>`
+  );
+}
+
 // ============================================================
 // 局域网 IP 选择（优先与目标音箱同网段的物理网卡 IPv4）
 // ============================================================
@@ -184,9 +262,12 @@ export function getLanIpv4Addresses(): string[] {
 
   for (const [name, list] of Object.entries(ifaces)) {
     if (!list) continue;
+    // 跳过代理/VPN 虚拟隧道网卡（如 Shadowrocket/Clash utun）
+    if (/^(?:utun|tun|tap|ppp|awdl|llw|bridge)/i.test(name)) continue;
     for (const info of list) {
       if (info.family !== "IPv4" || info.internal) continue;
       if (info.address.startsWith("169.254.")) continue; // link-local
+      if (info.address.startsWith("198.18.") || info.address.startsWith("198.19.")) continue; // Fake-IP / TUN
       if (/^(?:en|eth|wlan|wi-fi)/i.test(name)) {
         preferred.push(info.address);
       } else {
@@ -213,11 +294,15 @@ export function pickBestLanIpForTarget(targetHost: string): string | null {
 // ============================================================
 
 interface RelayState {
+  version?: number;
   server: http.Server;
   port: number;
   token: string;
   allowedTrackIds: Set<string>;
+  allowedVideoIds: Set<string>;
 }
+
+const RELAY_VERSION = 3;
 
 declare global {
   var __inkwell_dlna_relay: RelayState | undefined;
@@ -246,18 +331,130 @@ function resolveCoverDiskPath(coverPath: string | null): string | null {
   return abs.startsWith(root) ? abs : null;
 }
 
+function resolveVideoPosterDiskPath(posterPath: string | null): string | null {
+  if (!posterPath) return null;
+  const clean = posterPath.replace(/\\/g, "/").replace(/^\/+/, "");
+  if (!clean.startsWith("uploads/video-posters/")) return null;
+  const sub = clean.slice("uploads/".length);
+  const abs = path.normalize(path.join(UPLOADS_DIR, sub));
+  const root = path.normalize(path.join(UPLOADS_DIR, "video-posters")) + path.sep;
+  return abs.startsWith(root) ? abs : null;
+}
+
 async function ensureLanRelayServer(): Promise<RelayState> {
-  if (globalThis.__inkwell_dlna_relay?.server.listening) {
+  if (
+    globalThis.__inkwell_dlna_relay?.server.listening &&
+    globalThis.__inkwell_dlna_relay.version === RELAY_VERSION
+  ) {
     return globalThis.__inkwell_dlna_relay;
+  }
+
+  // 若开发热更新前已有旧版中继服务，柔和关闭后升级
+  if (globalThis.__inkwell_dlna_relay?.server) {
+    try {
+      globalThis.__inkwell_dlna_relay.server.close();
+    } catch {
+      /* ignore */
+    }
   }
 
   const token = randomBytes(12).toString("hex");
   const allowedTrackIds = new Set<string>();
+  const allowedVideoIds = new Set<string>();
 
   const server = http.createServer((req, res) => {
-    const urlPath = (req.url ?? "").split("?")[0] ?? "";
-    const parts = urlPath.split("/").filter(Boolean);
-    // /cast/<token>/<trackId>.<ext>  或  /cover/<token>/<trackId>.<ext>
+    const parsedUrl = new URL(req.url ?? "/", "http://localhost");
+    const parts = parsedUrl.pathname.split("/").filter(Boolean);
+
+    // -------- VOD HLS 实时转码路由：/hls/<token>/<videoId>/<index.m3u8 | seg-XXXXX.ts> --------
+    if (parts.length === 4 && parts[0] === "hls" && parts[1] === token) {
+      const videoId = decodeURIComponent(parts[2]);
+      const leaf = parts[3];
+      if (!allowedVideoIds.has(videoId)) {
+        res.writeHead(403);
+        res.end("Forbidden");
+        return;
+      }
+      const video = getVideoById(videoId);
+      if (!video) {
+        res.writeHead(404);
+        res.end("Not Found");
+        return;
+      }
+      const videoAbs = resolveAuthorizedVideoPath(video);
+      if (!videoAbs || !fs.existsSync(videoAbs)) {
+        res.writeHead(404);
+        res.end("Missing");
+        return;
+      }
+
+      if (leaf === "index.m3u8") {
+        void (async () => {
+          let dur = video.duration ?? 0;
+          if (!dur || dur <= 0) {
+            const probed = await probeVideoMetaWithFfprobe(videoAbs);
+            dur = probed?.duration ?? 3600;
+          }
+          const playlist = Buffer.from(buildVodM3u8Playlist(dur), "utf8");
+          const headers: Record<string, string> = {
+            "content-type": "application/vnd.apple.mpegurl; charset=utf-8",
+            "content-length": String(playlist.length),
+            "cache-control": "no-cache",
+            "access-control-allow-origin": "*",
+            "transfermode.dlna.org": "Streaming",
+            "contentfeatures.dlna.org":
+              "DLNA.ORG_OP=01;DLNA.ORG_CI=1;DLNA.ORG_FLAGS=01700000000000000000000000000000",
+          };
+          res.writeHead(200, headers);
+          if (req.method === "HEAD") res.end();
+          else res.end(playlist);
+        })();
+        return;
+      }
+
+      const segMatch = /^seg-(\d{5})\.ts$/i.exec(leaf);
+      if (segMatch) {
+        const segIdx = Number.parseInt(segMatch[1], 10);
+        const ac = new AbortController();
+        res.on("close", () => ac.abort());
+        void (async () => {
+          let dur = video.duration ?? 0;
+          if (!dur || dur <= 0) {
+            const probed = await probeVideoMetaWithFfprobe(videoAbs);
+            dur = probed?.duration ?? 3600;
+          }
+          const segFile = await getOrProduceHlsSegment(videoId, videoAbs, dur, segIdx, ac.signal);
+          if (res.writableEnded) return;
+          if (!segFile || !fs.existsSync(segFile)) {
+            res.writeHead(404);
+            res.end("Segment not ready");
+            return;
+          }
+          const stat = fs.statSync(segFile);
+          const tsHeaders: Record<string, string> = {
+            "content-type": "video/mp2t",
+            "accept-ranges": "bytes",
+            "cache-control": "private, max-age=3600",
+            "access-control-allow-origin": "*",
+          };
+          if (req.method === "HEAD") {
+            res.writeHead(200, { ...tsHeaders, "content-length": String(stat.size) });
+            res.end();
+            return;
+          }
+          res.writeHead(200, { ...tsHeaders, "content-length": String(stat.size) });
+          fs.createReadStream(segFile).pipe(res);
+        })();
+        return;
+      }
+
+      res.writeHead(404);
+      res.end("Not Found");
+      return;
+    }
+
+    // /cast/<token>/<trackId>.<ext>  |  /cover/<token>/<trackId>.<ext>
+    // /video/<token>/<videoId>.<ext> |  /vposter/<token>/<videoId>.<ext>
     if (parts.length !== 3 || parts[1] !== token) {
       res.writeHead(404);
       res.end("Not Found");
@@ -265,7 +462,185 @@ async function ensureLanRelayServer(): Promise<RelayState> {
     }
 
     const kind = parts[0];
-    const trackId = parts[2].replace(/\.[^.]+$/, "");
+    const mediaId = decodeURIComponent(parts[2].replace(/\.[^.]+$/, ""));
+
+    // -------- 视频海报 / 视频流分支 --------
+    if (kind === "vposter" || kind === "video") {
+      if (!allowedVideoIds.has(mediaId)) {
+        res.writeHead(403);
+        res.end("Forbidden");
+        return;
+      }
+      const video = getVideoById(mediaId);
+      if (!video) {
+        res.writeHead(404);
+        res.end("Not Found");
+        return;
+      }
+
+      if (kind === "vposter") {
+        const posterAbs = resolveVideoPosterDiskPath(video.poster_path);
+        if (!posterAbs || !fs.existsSync(posterAbs)) {
+          res.writeHead(404);
+          res.end("Not Found");
+          return;
+        }
+        const stat = fs.statSync(posterAbs);
+        const ext = path.extname(posterAbs).toLowerCase();
+        const mime = ext === ".png" ? "image/png" : ext === ".webp" ? "image/webp" : "image/jpeg";
+        res.writeHead(200, {
+          "content-type": mime,
+          "content-length": String(stat.size),
+          "cache-control": "public, max-age=3600",
+        });
+        if (req.method === "HEAD") {
+          res.end();
+          return;
+        }
+        fs.createReadStream(posterAbs).pipe(res);
+        return;
+      }
+
+      const videoAbs = resolveAuthorizedVideoPath(video);
+      if (!videoAbs) {
+        res.writeHead(403);
+        res.end("Forbidden");
+        return;
+      }
+      const vExt = getVideoExtInfo(videoAbs);
+      if (!vExt) {
+        res.writeHead(415);
+        res.end("Unsupported");
+        return;
+      }
+
+      let stat: fs.Stats;
+      try {
+        stat = fs.statSync(videoAbs);
+      } catch {
+        res.writeHead(404);
+        res.end("Missing");
+        return;
+      }
+
+      const wantTranscode =
+        parsedUrl.searchParams.get("transcode") === "1" || needsServerTranscode(videoAbs);
+
+      if (wantTranscode) {
+        const rawTimeSeek =
+          typeof req.headers["timeseekrange.dlna.org"] === "string"
+            ? req.headers["timeseekrange.dlna.org"]
+            : undefined;
+        const headerStart = parseTimeSeekRangeHeader(rawTimeSeek);
+        const queryStart = Number(parsedUrl.searchParams.get("start") ?? 0);
+        const startSec =
+          headerStart !== null
+            ? headerStart
+            : Number.isFinite(queryStart) && queryStart > 0
+              ? queryStart
+              : 0;
+        const dur = video.duration && video.duration > 0 ? video.duration : 0;
+
+        const dlnaTcHeaders: Record<string, string> = {
+          "content-type": "video/mp4",
+          "transfermode.dlna.org": "Streaming",
+          "contentfeatures.dlna.org":
+            dur > 0
+              ? "DLNA.ORG_OP=10;DLNA.ORG_CI=1;DLNA.ORG_FLAGS=01700000000000000000000000000000"
+              : "DLNA.ORG_OP=00;DLNA.ORG_CI=1;DLNA.ORG_FLAGS=01700000000000000000000000000000",
+          ...(dur > 0
+            ? {
+                "timeseekrange.dlna.org": `npt=${startSec.toFixed(3)}-${dur.toFixed(3)}/${dur.toFixed(3)}`,
+                "x-availableseekrange": `1 npt=0.000-${dur.toFixed(3)}`,
+              }
+            : {}),
+          "access-control-allow-origin": "*",
+          "cache-control": "no-store",
+        };
+        if (req.method === "HEAD") {
+          res.writeHead(200, dlnaTcHeaders);
+          res.end();
+          return;
+        }
+        const ac = new AbortController();
+        res.on("close", () => ac.abort());
+        const webStream = createTranscodedMp4WebStream(videoAbs, startSec, ac.signal);
+        if (!webStream) {
+          res.writeHead(501);
+          res.end("FFmpeg not installed");
+          return;
+        }
+        res.writeHead(200, dlnaTcHeaders);
+        const reader = webStream.getReader();
+        const pump = () => {
+          void reader
+            .read()
+            .then(({ done, value }) => {
+              if (done || res.writableEnded) {
+                if (!res.writableEnded) res.end();
+                return;
+              }
+              if (!res.write(value)) {
+                res.once("drain", pump);
+              } else {
+                pump();
+              }
+            })
+            .catch(() => {
+              if (!res.writableEnded) res.end();
+            });
+        };
+        pump();
+        return;
+      }
+
+      const fileSize = stat.size;
+      const contentType = video.mime_type || vExt.mime;
+      const dlnaVideoHeaders: Record<string, string> = {
+        "content-type": contentType,
+        "accept-ranges": "bytes",
+        "transfermode.dlna.org": "Streaming",
+        "contentfeatures.dlna.org":
+          "DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000",
+        "access-control-allow-origin": "*",
+      };
+
+      if (req.method === "HEAD") {
+        res.writeHead(200, { ...dlnaVideoHeaders, "content-length": String(fileSize) });
+        res.end();
+        return;
+      }
+
+      const range = req.headers.range;
+      if (range) {
+        const m = /^bytes=(\d*)-(\d*)$/i.exec(range.trim());
+        if (m) {
+          let start = m[1] ? Number.parseInt(m[1], 10) : 0;
+          let end = m[2] ? Number.parseInt(m[2], 10) : fileSize - 1;
+          if (!m[1] && m[2]) {
+            start = Math.max(0, fileSize - Number.parseInt(m[2], 10));
+            end = fileSize - 1;
+          }
+          if (start >= 0 && start < fileSize && end >= start) {
+            end = Math.min(end, fileSize - 1);
+            res.writeHead(206, {
+              ...dlnaVideoHeaders,
+              "content-range": `bytes ${start}-${end}/${fileSize}`,
+              "content-length": String(end - start + 1),
+            });
+            fs.createReadStream(videoAbs, { start, end }).pipe(res);
+            return;
+          }
+        }
+      }
+
+      res.writeHead(200, { ...dlnaVideoHeaders, "content-length": String(fileSize) });
+      fs.createReadStream(videoAbs).pipe(res);
+      return;
+    }
+
+    // -------- 音频封面 / 音频流分支 --------
+    const trackId = mediaId;
     if (!allowedTrackIds.has(trackId)) {
       res.writeHead(403);
       res.end("Forbidden");
@@ -391,7 +766,7 @@ async function ensureLanRelayServer(): Promise<RelayState> {
 
   const addr = server.address();
   const port = typeof addr === "object" && addr ? addr.port : 0;
-  const state: RelayState = { server, port, token, allowedTrackIds };
+  const state: RelayState = { version: RELAY_VERSION, server, port, token, allowedTrackIds, allowedVideoIds };
   globalThis.__inkwell_dlna_relay = state;
   return state;
 }
@@ -428,6 +803,8 @@ export async function discoverDlnaDevices(timeoutMs = 2_400): Promise<DlnaDevice
       }
     });
 
+    const lanIps = getLanIpv4Addresses();
+
     const sendSearch = (st: string) => {
       const payload = Buffer.from(
         [
@@ -440,10 +817,22 @@ export async function discoverDlnaDevices(timeoutMs = 2_400): Promise<DlnaDevice
           "",
         ].join("\r\n"),
       );
-      try {
-        socket.send(payload, 0, payload.length, SSDP_PORT, SSDP_ADDR);
-      } catch {
-        /* ignore */
+      // 显式在每张物理局域网网卡上发送组播，避免代理 TUN 网卡劫持 SSDP 探测包
+      if (lanIps.length > 0) {
+        for (const ip of lanIps) {
+          try {
+            socket.setMulticastInterface(ip);
+            socket.send(payload, 0, payload.length, SSDP_PORT, SSDP_ADDR);
+          } catch {
+            /* ignore */
+          }
+        }
+      } else {
+        try {
+          socket.send(payload, 0, payload.length, SSDP_PORT, SSDP_ADDR);
+        } catch {
+          /* ignore */
+        }
       }
     };
 
@@ -580,6 +969,117 @@ export async function dlnaCastTrack(device: DlnaDevice, track: MusicTrackRow): P
     "Play",
     "<InstanceID>0</InstanceID><Speed>1</Speed>",
   );
+}
+
+/** 将本地视频推送到局域网 DLNA 设备（电视 / 投影仪 / 盒子 / Kodi 等） */
+export async function dlnaCastVideo(
+  device: DlnaDevice,
+  video: VideoRow,
+  opts?: { startSec?: number; forceTranscode?: boolean; transcodeFormat?: "auto" | "hls" | "mp4" },
+): Promise<{ transcoded: boolean; delivery: "native" | "hls" | "mp4"; duration: number }> {
+  const lanIp = pickBestLanIpForTarget(device.host);
+  if (!lanIp) {
+    throw new Error("未检测到可用的局域网 IPv4 地址，请检查电脑 Wi-Fi 连接");
+  }
+  const relay = await ensureLanRelayServer();
+  relay.allowedVideoIds.add(video.id);
+
+  const videoAbs = resolveAuthorizedVideoPath(video);
+  const extInfo = getVideoExtInfo(video.file_path);
+  const transcoded = Boolean(opts?.forceTranscode || needsServerTranscode(video.file_path));
+  const startSec = opts?.startSec && opts.startSec > 2 ? Math.floor(opts.startSec) : 0;
+
+  let duration = video.duration ?? 0;
+  if ((!duration || duration <= 0) && videoAbs) {
+    const probed = await probeVideoMetaWithFfprobe(videoAbs);
+    if (probed?.duration) duration = probed.duration;
+  }
+
+  let posterUrl: string | null = null;
+  if (video.poster_path && resolveVideoPosterDiskPath(video.poster_path)) {
+    const pExt = path.extname(video.poster_path).toLowerCase() || ".jpg";
+    posterUrl = `http://${lanIp}:${relay.port}/vposter/${relay.token}/${encodeURIComponent(video.id)}${pExt}`;
+  }
+
+  const pushUri = async (streamUrl: string, metadata: string) => {
+    await sendSoapAction(device.avTransportUrl, AV_SERVICE, "Stop", "<InstanceID>0</InstanceID>").catch(() => {});
+    await sendSoapAction(
+      device.avTransportUrl,
+      AV_SERVICE,
+      "SetAVTransportURI",
+      `<InstanceID>0</InstanceID>` +
+        `<CurrentURI>${escapeXml(streamUrl)}</CurrentURI>` +
+        `<CurrentURIMetaData>${escapeXml(metadata)}</CurrentURIMetaData>`,
+    );
+    await sendSoapAction(
+      device.avTransportUrl,
+      AV_SERVICE,
+      "Play",
+      "<InstanceID>0</InstanceID><Speed>1</Speed>",
+    );
+  };
+
+  // 转码播放时优先使用预声明总时长的 VOD HLS (.m3u8)：电视立刻显示总时长，支持遥控器与网页自由快进/快退
+  if (transcoded && opts?.transcodeFormat !== "mp4" && videoAbs && duration > 0) {
+    const hlsUrl = `http://${lanIp}:${relay.port}/hls/${relay.token}/${encodeURIComponent(video.id)}/index.m3u8`;
+    const hlsMeta = buildVideoDidlLiteMetadata({
+      title: video.title,
+      mimeType: "application/vnd.apple.mpegurl",
+      streamUrl: hlsUrl,
+      posterUrl,
+      duration,
+      width: video.width,
+      height: video.height,
+      transcoded: true,
+      seekMode: "byte",
+    });
+
+    prewarmHlsSegment(video.id, videoAbs, duration, startSec);
+
+    try {
+      await pushUri(hlsUrl, hlsMeta);
+      if (startSec > 3) {
+        setTimeout(() => {
+          void dlnaSeek(device, startSec).catch(() => {});
+        }, 700);
+      }
+      return { transcoded: true, delivery: "hls", duration };
+    } catch {
+      // 若老旧电视原生 DLNA 拒绝 .m3u8，自动降级为支持 TimeSeekRange 的 MP4 流
+    }
+  }
+
+  const ext = transcoded ? ".mp4" : (extInfo?.ext ?? ".mp4");
+  const mime = transcoded ? "video/mp4" : (video.mime_type || extInfo?.mime || "video/mp4");
+
+  const qs = new URLSearchParams();
+  if (transcoded) qs.set("transcode", "1");
+  if (transcoded && startSec > 0) qs.set("start", String(startSec));
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+
+  const streamUrl = `http://${lanIp}:${relay.port}/video/${relay.token}/${encodeURIComponent(video.id)}${ext}${suffix}`;
+  const metadata = buildVideoDidlLiteMetadata({
+    title: video.title,
+    mimeType: mime,
+    streamUrl,
+    posterUrl,
+    duration,
+    sizeBytes: video.size_bytes,
+    width: video.width,
+    height: video.height,
+    transcoded,
+    seekMode: transcoded ? (duration > 0 ? "time" : "none") : "byte",
+  });
+
+  await pushUri(streamUrl, metadata);
+
+  if (!transcoded && startSec > 3) {
+    setTimeout(() => {
+      void dlnaSeek(device, startSec).catch(() => {});
+    }, 650);
+  }
+
+  return { transcoded, delivery: transcoded ? "mp4" : "native", duration };
 }
 
 export async function dlnaPlay(device: DlnaDevice): Promise<void> {
