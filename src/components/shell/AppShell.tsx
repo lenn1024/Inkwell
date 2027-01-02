@@ -121,7 +121,7 @@ export function AppShell({
     },
     {
       id: "import-music",
-      label: "导入本地音乐文件夹",
+      label: "关联本地音乐文件夹",
       icon: <Disc3 size={16} strokeWidth={1.6} />,
       run: () => router.push("/music?import=1"),
     },

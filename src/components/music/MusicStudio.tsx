@@ -8,6 +8,7 @@ import {
   Disc3,
   FolderOpen,
   FolderPlus,
+  HardDrive,
   Heart,
   Image as ImageIcon,
   LayoutGrid,
@@ -46,6 +47,7 @@ import {
 import {
   deleteMusicTrack,
   fetchMusicLibraryAction,
+  rescanMusicFolderAction,
   toggleTrackFavorite,
 } from "@/lib/actions/music";
 import { useMusicPlayer } from "./MusicPlayerContext";
@@ -132,6 +134,7 @@ export function MusicStudio({
   const [query, setQuery] = React.useState("");
   const [sortMode, setSortMode] = React.useState<SortMode>("default");
 
+  const [rescanningFolderId, setRescanningFolderId] = React.useState<string | null>(null);
   const [importOpen, setImportOpen] = React.useState(initialOpenImport);
   const [importTab, setImportTab] = React.useState<"local" | "upload" | "manage">("local");
   const [editingTrack, setEditingTrack] = React.useState<MusicTrackRow | null>(null);
@@ -380,6 +383,32 @@ export function MusicStudio({
       setTracks((prev) => prev.map((t) => (t.id === track.id ? { ...t, favorite: track.favorite } : t)));
       syncTrack({ id: track.id, favorite: track.favorite });
       toast({ title: "操作失败", description: res.error, variant: "error" });
+    }
+  }
+
+  const activeLocalFolder = React.useMemo(() => {
+    const f = folders.find((item) => item.id === filter);
+    return f && f.source_type === "local" ? f : null;
+  }, [filter, folders]);
+
+  async function handleRescanFolder(folder: MusicFolderRow) {
+    if (rescanningFolderId || folder.source_type !== "local") return;
+    setRescanningFolderId(folder.id);
+    try {
+      const res = await rescanMusicFolderAction({ folderId: folder.id });
+      if (res.ok && res.data) {
+        setFolders(res.data.folders);
+        setTracks(res.data.tracks);
+        toast({
+          title: `「${folder.name}」已同步`,
+          description: `新增 ${res.data.added} 首 · 移除 ${res.data.removed} 首 · 共 ${res.data.total} 首`,
+          variant: "success",
+        });
+      } else {
+        toast({ title: "扫描失败", description: res.error, variant: "error" });
+      }
+    } finally {
+      setRescanningFolderId(null);
     }
   }
 
@@ -674,6 +703,22 @@ export function MusicStudio({
               <span className="text-[11px] opacity-65">×</span>
             </button>
           )}
+          {activeLocalFolder && (
+            <button
+              type="button"
+              disabled={Boolean(rescanningFolderId)}
+              onClick={() => void handleRescanFolder(activeLocalFolder)}
+              title={`重新扫描本地目录：${activeLocalFolder.dir_path}`}
+              className="flex h-8.5 items-center gap-1.5 rounded-full border border-hairline bg-surface/60 px-3 text-[12px] font-medium text-ink-subtle backdrop-blur-xl transition-colors hover:border-hairline-strong hover:text-ink disabled:opacity-50"
+            >
+              <RefreshCw
+                size={13}
+                strokeWidth={1.75}
+                className={rescanningFolderId === activeLocalFolder.id ? "animate-spin text-accent" : undefined}
+              />
+              <span className="hidden sm:inline">重新扫描</span>
+            </button>
+          )}
           {tracks.length > 0 && (
             <button
               type="button"
@@ -700,7 +745,7 @@ export function MusicStudio({
             }}
           >
             <FolderPlus size={14} strokeWidth={1.9} />
-            <span>导入文件夹</span>
+            <span>关联文件夹</span>
           </button>
         </div>
       </header>
@@ -1078,7 +1123,18 @@ export function MusicStudio({
                             setFilter(folder.id);
                             setSelectedAlbum(null);
                           }}
-                          icon={<FolderOpen size={12} />}
+                          icon={
+                            folder.source_type === "local" ? (
+                              <HardDrive size={12} />
+                            ) : (
+                              <FolderOpen size={12} />
+                            )
+                          }
+                          title={
+                            folder.source_type === "local"
+                              ? `已关联本地目录：${folder.dir_path}`
+                              : "已上传托管目录"
+                          }
                           label={`${folder.name} (${folder.track_count})`}
                         />
                       ))}
@@ -1897,16 +1953,19 @@ function FilterPill({
   active,
   label,
   icon,
+  title,
   onClick,
 }: {
   active: boolean;
   label: string;
   icon?: React.ReactNode;
+  title?: string;
   onClick: () => void;
 }) {
   return (
     <button
       type="button"
+      title={title}
       onClick={onClick}
       className={cn(
         "inline-flex h-7.5 items-center gap-1.5 rounded-full border px-3.5 text-[12px] font-medium backdrop-blur-md transition-all",

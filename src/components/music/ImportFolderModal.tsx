@@ -212,7 +212,7 @@ export function ImportFolderModal({
               </span>
               <div>
                 <Dialog.Title className="text-[15px] font-semibold text-ink">
-                  导入本地音乐文件夹
+                  关联 / 导入本地音乐文件夹
                 </Dialog.Title>
                 <p className="text-[11.5px] text-ink-tertiary">
                   支持 MP3 · FLAC · WAV · M4A · AAC · OGG · OPUS，自动读取封面与 .lrc 歌词
@@ -236,7 +236,7 @@ export function ImportFolderModal({
               [
                 { id: "local", label: "关联本地文件夹", icon: HardDrive, badge: "推荐" },
                 { id: "upload", label: "选择/上传文件夹", icon: Upload },
-                { id: "manage", label: `已导入 (${folders.length})`, icon: FolderOpen },
+                { id: "manage", label: `已关联 (${folders.length})`, icon: FolderOpen },
               ] as const
             ).map((item) => {
               const Icon = item.icon;
@@ -351,7 +351,7 @@ export function ImportFolderModal({
                       className="flex h-9 shrink-0 items-center gap-1.5 rounded-btn bg-accent px-4 text-[13px] font-medium text-white shadow-sm transition-colors hover:bg-accent-hover disabled:opacity-45"
                     >
                       {scanning ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle2 size={14} />}
-                      扫描导入
+                      扫描关联
                     </button>
                   </div>
                 </form>
